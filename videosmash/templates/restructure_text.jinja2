@@ -1,0 +1,18 @@
+{#- 将语音识别的文本内容重新分句分段（效果待评估） -#}
+here is a one line text:
+
+{% for i, line in parts -%}
+{{line}}。
+{%- endfor %}
+
+please split this text into multiple, each line should be:
+- not too short, contains enough information for reader to get some idea
+- not too long, so that reader could get the point easily
+
+your reply must be just the same like origin text except insert newline character('\\n') some where properly, for example
+one line input:
+这是一个新的世界。在这里你可以做你想做的任何事情。
+
+your reply:
+这是一个新的世界。
+在这里你可以做你想做的任何事情。

@@ -1,0 +1,34 @@
+<div id="video" style="height:320;float:left;">
+<video alt="test" height="320" controls>
+    <source src="../{{item.short_video_file_path}}" type="video/mp4">  {# 这里更严谨/方便的是传绝对路径过来，但windows一言难尽。 #}
+</video>
+</div>
+
+<div id="detail" style="height:320;width:800px;float:left;padding-left:10px;">
+<table>
+    <tr>
+        <td width="60">AI评分</td>
+        <td style="text-align:left">{{item.ctx_result.score}}</td>
+    </tr>
+    <tr>
+        <td width="60">视频地址</td>
+        <td style="text-align:left"> <a href="{{video_path}}">点击打开</a> </td>
+    </tr>
+    <tr>
+        <td width="50">节选视频</td>
+        <td style="text-align:left">{{item.short_video_file_path}}</td>
+    </tr>
+    <tr>
+        <td>节选理由</td>
+        <td style="text-align:left">{{item.ctx_result.reason}}</td>
+    </tr>
+    <tr>
+        <td>文案内容</td>
+        <td style="text-align:left">
+            {% for line in item.lines -%}
+            - {{line.text}} <br>
+            {% endfor -%}
+        </td>
+    </tr>
+</table>
+</div>

@@ -1,0 +1,9 @@
+*.iml
+.idea
+logs
+
+.venv
+dist
+.pytest_cache
+**/.DS_Store
+**/bin
