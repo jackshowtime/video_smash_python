@@ -12,8 +12,9 @@ def clip():
     language = param_json.get("language")
     clips = param_json.get("clips")
 
-    recognize_template = param_json.get("recognize_template")
-    estimate_template = param_json.get("estimate_template")
+    # 测试用的提示词
+    recognize_template = param_json.get("recognize_prompt")
+    estimate_template = param_json.get("estimate_prompt")
 
 
     clip_list, result['token_mount'] = smasher.clips(param_json.get("subtitle"))
