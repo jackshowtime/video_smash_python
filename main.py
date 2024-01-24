@@ -2,6 +2,7 @@ from flask import request
 from flask import Flask
 
 from videosmash import smasher
+from videosmash.smasher import RequestParam
 
 app = Flask(__name__)
 
@@ -16,9 +17,11 @@ def clip():
     # 测试用的提示词
     recognize_template = param_json.get("recognize_prompt")
     estimate_template = param_json.get("estimate_prompt")
+    gpt_model = param_json.get("gpt_model")
+    request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
+                                 , gpt_model=gpt_model)
 
-
-    clip_list, result['token_mount'] = smasher.clips(param_json.get("subtitle"))
+    clip_list, result['token_mount'] = smasher.clips(param_json.get("subtitle"), request_param)
 
     result['data'] = []
     for clip in clip_list:

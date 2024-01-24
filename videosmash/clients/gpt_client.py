@@ -23,14 +23,6 @@ def count_string_tokens(string: str, model_name: Literal["gpt-4", "gpt-3.5-turbo
     return len(encoding.encode(string))
 
 
-GPT_MODEL = Literal[
-    "gpt-4-0613",  # azure用这个
-    "gpt-4-1106-preview",  # gpt4目前最新的
-    "gpt-3.5-turbo",
-]
-"""GPT_MODEL常用的就这几个好了，确实需要更多模型的话，参考这个链接去补https://platform.openai.com/docs/models"""
-
-
 def _create_openai_client() -> OpenAI:
     if SECRET_MODEL.azure_gpt is not None:
         print("using azure gpt")
@@ -58,7 +50,9 @@ def md_to_text(input: str) -> str:
     return soup.get_text().strip()
 
 
-def _request_gpt_impl(question: str, model: GPT_MODEL) -> Tuple[str, int]:
+def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
+    if not model:
+        model = "gpt-3.5-turbo-16k"
     completion = _OPEN_AI_CLIENT.chat.completions.create(
         model=model,
         # response_format={"type": "json_object"},
@@ -78,7 +72,7 @@ def _request_gpt_impl(question: str, model: GPT_MODEL) -> Tuple[str, int]:
 
 def request_gpt(
         question: str,
-        model: GPT_MODEL = "gpt-4-0613"
+        model: str = "gpt-3.5-turbo-16k"
         ) -> Tuple[str, int]:
     return _request_gpt_impl(question, model)
 
@@ -89,7 +83,7 @@ T = TypeVar("T")
 def request_gpt_validated(
         question: str,
         t: type[T],
-        model: GPT_MODEL = "gpt-4-0613") -> Tuple[T, int]:
+        model: str = "gpt-3.5-turbo-16k") -> Tuple[T, int]:
     ans, token_count = request_gpt(question, model)
     print(ans)
     ta = TypeAdapter(t)

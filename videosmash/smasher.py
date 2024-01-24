@@ -37,6 +37,20 @@ class EstimateHookResultModel(BaseModel):
     type: Literal["start", "end"]
 
 
+class ClipSubtitleResult(BaseModel):
+    title: str
+    start_time: str
+    end_time: str
+    viral_reason: str
+    viral_score: float
+
+
+class RequestParam(BaseModel):
+    recognize_prompt: str  # 识别hook的提示词
+    estimate_prompt: str  # 评估的提示词
+    gpt_model: str  # 使用gpt的模型
+
+
 class EstimateHookSampleModel(EstimateHookResultModel):
     lines: list[ASRSentence]
 
@@ -51,8 +65,11 @@ class EstimateHookSampleModel(EstimateHookResultModel):
         )
 
 
-def get_prompt_to_recognize_hook(samples: list[EstimateHookSampleModel], parts: list[tuple[int, ASRSentence]]) -> str:
+def get_prompt_to_recognize_hook(samples: list[EstimateHookSampleModel], parts: list[tuple[int, ASRSentence]],
+                                 request_param: RequestParam) -> str:
     template = SMASH_TPL_ENV.get_template("recognize_hook.jinja2")
+    if request_param.recognize_prompt:
+        template = SMASH_TPL_ENV.from_string(request_param.recognize_prompt)
     return template.render(samples=samples, parts=parts)
 
 
@@ -122,11 +139,14 @@ def _extract_context_of_hook_result(
 def get_prompt_to_estimate_context(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
-        token_limit: int = 2048
+        request_param: RequestParam,
+        token_limit: int = 2048,
 ) -> str:
     hook_lines = list(lines[i] for i in hook_result.seq)
     context_lines = _extract_context_of_hook_result(hook_result=hook_result, lines=lines, token_limit=token_limit)
     template = SMASH_TPL_ENV.get_template("estimate_context.jinja2")
+    if request_param.estimate_prompt:
+        template = SMASH_TPL_ENV.from_string(request_param.estimate_prompt)
     return template.render(hook_lines=hook_lines, context_lines=context_lines)
 
 
@@ -248,18 +268,20 @@ _GLOBAL_THREAD_POOL_EXECUTOR = ThreadPoolExecutor(max_workers=50)
 
 def analyse_contexts(
         lines: list[ASRSentence],
-        hook_results: list[EstimateHookResultModel]
+        hook_results: list[EstimateHookResultModel],
+        request_param: RequestParam
 ) -> Tuple[list[EstimateContextResultModel], int]:
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
     tasks = []
     for hook_result in hook_results[:5]:
         print("=" * 100)
-        prompt = get_prompt_to_estimate_context(hook_result, lines)
+        prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
         print("prompt length:", count_string_tokens(prompt))
         print("prompt content:")
         print(prompt)
 
-        tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel))
+        tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
+                                                         request_param.gpt_model))
 
     ctx_task_results: list[EstimateContextResultModel] = []
     token_mount = 0
@@ -272,7 +294,7 @@ def analyse_contexts(
     return ctx_task_results, token_mount
 
 
-def analyse_hooks(lines: list[ASRSentence]) -> Tuple[list[EstimateHookResultModel], int]:
+def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tuple[list[EstimateHookResultModel], int]:
     """分析文本中能够吸引观众的句子"""
     hook_results: list[EstimateHookResultModel] = []
     token_mount = 0;
@@ -280,12 +302,13 @@ def analyse_hooks(lines: list[ASRSentence]) -> Tuple[list[EstimateHookResultMode
         print("=" * 100)
 
         hook_samples: list[EstimateHookSampleModel] = []  # 还是先置空好了，以后用过往存盘下来的优质案例，这里加速并行收益更大
-        prompt = get_prompt_to_recognize_hook(hook_samples, parts)
+        prompt = get_prompt_to_recognize_hook(hook_samples, parts, request_param)
         print("prompt length:", count_string_tokens(prompt))
         print("prompt content:")
         print(prompt)
 
-        hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel])
+        hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
+                                                              request_param.gpt_model)
         token_mount = token_mount + token_count
         hook_results.extend(hook_task_result)
 
@@ -293,37 +316,30 @@ def analyse_hooks(lines: list[ASRSentence]) -> Tuple[list[EstimateHookResultMode
     return hook_results, token_mount
 
 
-def test() -> list[EstimateContextResultModel]:
+def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\test.wav.srt'
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
-    clip_results, token_mount = clips_from_asr_event(asr_lines)
+    clip_results, token_mount = clips_from_asr_event(asr_lines, request_param)
     print("***********************************")
     print(clip_results, ",token_mount:", token_mount)
     return clip_results
 
 
-class ClipSubtitleResult(BaseModel):
-    title: str
-    start_time: str
-    end_time: str
-    viral_reason: str
-    viral_score: float
-
-
-def clips(subtitles: str) -> Tuple[list[ClipSubtitleResult], int]:
+def clips(subtitles: str, request_param: RequestParam) -> Tuple[list[ClipSubtitleResult], int]:
     asr_lines: list[SSAEvent] = SSAFile.from_string(subtitles)
-    clips, token_mount = clips_from_asr_event(asr_lines)
+    clips, token_mount = clips_from_asr_event(asr_lines, request_param)
     return clips, token_mount
 
 
-def clips_from_asr_event(asr_lines: list[SSAEvent]) -> Tuple[list[ClipSubtitleResult], int]:
+def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam) -> Tuple[
+    list[ClipSubtitleResult], int]:
     asr_sentences: list[ASRSentence] = list(
         ASRSentence(segment.start, segment.end, segment.text)
         for segment in asr_lines
     )
 
-    hook_samples, token_mount_hooks = analyse_hooks(asr_sentences)
-    context_results, token_mount_analyse = analyse_contexts(asr_sentences, hook_samples)
+    hook_samples, token_mount_hooks = analyse_hooks(asr_sentences, request_param)
+    context_results, token_mount_analyse = analyse_contexts(asr_sentences, hook_samples, request_param)
 
     clip_results: list[ClipSubtitleResult] = []
     for ctx in context_results:
