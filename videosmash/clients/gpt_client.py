@@ -1,3 +1,5 @@
+import re
+
 import tiktoken
 import markdown
 from bs4 import BeautifulSoup
@@ -31,7 +33,11 @@ def _create_openai_client() -> OpenAI:
 _OPEN_AI_CLIENT: Final = _create_openai_client()
 _DEFAULT_MODEL_NAME = "gpt-3.5-turbo-16k"
 
+
 def md_to_text(input: str) -> str:
+    matches = re.findall(r'(```json(?:.+)```)', input, re.S)
+    if len(matches) == 1:
+        input = matches[0]
     html = markdown.markdown(input, extensions=['fenced_code'])
     soup = BeautifulSoup(html, features="html.parser")
     return soup.get_text().strip()
@@ -51,7 +57,6 @@ def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
 
     token_count = completion.usage.prompt_tokens + 2 * completion.usage.completion_tokens
     print(completion)
-    print(completion.usage)
     text = completion.choices[0].message.content
     assert text is not None
     return md_to_text(text), token_count
@@ -72,7 +77,6 @@ def request_gpt_validated(
         t: type[T],
         model: str = _DEFAULT_MODEL_NAME) -> Tuple[T, int]:
     ans, token_count = request_gpt(question, model)
-    print(ans)
     ta = TypeAdapter(t)
     try:
         result: T = ta.validate_json(ans)
