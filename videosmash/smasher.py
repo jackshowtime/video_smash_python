@@ -2,7 +2,7 @@ import os
 import asyncio
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Iterable, Literal, Any, Coroutine, Tuple
+from typing import Iterable, Literal, Any, Coroutine, Tuple, Optional
 from typing_extensions import Self
 from jinja2 import Environment, FileSystemLoader, Template
 from pydantic import BaseModel
@@ -46,9 +46,11 @@ class ClipSubtitleResult(BaseModel):
 
 
 class RequestParam(BaseModel):
-    recognize_prompt: str  # 识别hook的提示词
-    estimate_prompt: str  # 评估的提示词
-    gpt_model: str  # 使用gpt的模型
+    recognize_prompt: Optional[str]  # 识别hook的提示词
+    estimate_prompt: Optional[str]  # 评估的提示词
+    gpt_model: Optional[str]  # 使用gpt的模型
+    language: Optional[str]   # 语言
+    clips: Optional[str]     # 切片方式
 
 
 class EstimateHookSampleModel(EstimateHookResultModel):

@@ -1,11 +1,10 @@
 import tiktoken
 import markdown
 from bs4 import BeautifulSoup
-from openai import OpenAI, AzureOpenAI
 from typing import Literal, TypeVar, Final, Tuple
-from pydantic import TypeAdapter
 
-from ..secret import SECRET_MODEL
+from openai import OpenAI
+from pydantic import TypeAdapter
 
 
 def count_string_tokens(string: str, model_name: Literal["gpt-4", "gpt-3.5-turbo"] = "gpt-4") -> int:
@@ -23,26 +22,14 @@ def count_string_tokens(string: str, model_name: Literal["gpt-4", "gpt-3.5-turbo
     return len(encoding.encode(string))
 
 
+# OPENAI_API_KEY
+# OPENAI_BASE_URL
 def _create_openai_client() -> OpenAI:
-    if SECRET_MODEL.azure_gpt is not None:
-        print("using azure gpt")
-        return AzureOpenAI(
-            api_key=SECRET_MODEL.azure_gpt.api_key,
-            api_version=SECRET_MODEL.azure_gpt.api_version,
-            azure_endpoint=SECRET_MODEL.azure_gpt.azure_endpoint
-        )
-    elif SECRET_MODEL.gpt is not None:
-        print("using gpt")
-        return OpenAI(
-            base_url=SECRET_MODEL.gpt.base_url,
-            api_key=SECRET_MODEL.gpt.api_key
-        )
-    else:
-        raise Exception("gpt or azure_gpt must present in secret.json")
+    return OpenAI()
 
 
 _OPEN_AI_CLIENT: Final = _create_openai_client()
-
+_DEFAULT_MODEL_NAME = "gpt-3.5-turbo-16k"
 
 def md_to_text(input: str) -> str:
     html = markdown.markdown(input, extensions=['fenced_code'])
@@ -52,7 +39,7 @@ def md_to_text(input: str) -> str:
 
 def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
     if not model:
-        model = "gpt-3.5-turbo-16k"
+        model = _DEFAULT_MODEL_NAME
     completion = _OPEN_AI_CLIENT.chat.completions.create(
         model=model,
         # response_format={"type": "json_object"},
@@ -72,8 +59,8 @@ def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
 
 def request_gpt(
         question: str,
-        model: str = "gpt-3.5-turbo-16k"
-        ) -> Tuple[str, int]:
+        model: str = _DEFAULT_MODEL_NAME
+) -> Tuple[str, int]:
     return _request_gpt_impl(question, model)
 
 
@@ -83,7 +70,7 @@ T = TypeVar("T")
 def request_gpt_validated(
         question: str,
         t: type[T],
-        model: str = "gpt-3.5-turbo-16k") -> Tuple[T, int]:
+        model: str = _DEFAULT_MODEL_NAME) -> Tuple[T, int]:
     ans, token_count = request_gpt(question, model)
     print(ans)
     ta = TypeAdapter(t)

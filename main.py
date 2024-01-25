@@ -18,8 +18,9 @@ def clip():
     recognize_template = param_json.get("recognize_prompt")
     estimate_template = param_json.get("estimate_prompt")
     gpt_model = param_json.get("gpt_model")
+
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
-                                 , gpt_model=gpt_model)
+                                 , gpt_model=gpt_model, language=language, clips=clips)
 
     clip_list, result['token_mount'] = smasher.clips(param_json.get("subtitle"), request_param)
 
@@ -31,4 +32,4 @@ def clip():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=6000)
+    app.run(host='0.0.0.0', port=8080)

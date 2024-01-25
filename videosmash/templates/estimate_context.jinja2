@@ -1,10 +1,5 @@
 {#- 在hook句子的上下文中评估寻找一段合适的句子序列 -#}
-here is a topic:
-{% for line in hook_lines -%}
-{{line.text}}
-{%- endfor %}
-
-and here are some sentences:
+here are some sentences:
 {% for i, line in context_lines -%}
 {{i}}. {{line.text}}
 {% endfor -%}

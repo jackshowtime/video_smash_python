@@ -26,11 +26,12 @@ if __name__ == '__main__':
     # print(asr_lines[0])
     recognize_template = ""
     estimate_template = ""
-    # gpt_model = 'gpt-4-1106-preview'
     gpt_model = ''
+    gpt_model = 'gpt-4-1106-preview'
+
 
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
-                                 , gpt_model=gpt_model)
+                                 , gpt_model=gpt_model, language='', clips='')
 
     print(smasher.test(request_param))
 
