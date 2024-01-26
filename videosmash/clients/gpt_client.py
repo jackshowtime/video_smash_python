@@ -76,11 +76,15 @@ def request_gpt_validated(
         question: str,
         t: type[T],
         model: str = _DEFAULT_MODEL_NAME) -> Tuple[T, int]:
-    ans, token_count = request_gpt(question, model)
-    ta = TypeAdapter(t)
     try:
+        ans, token_count = request_gpt(question, model)
+        ta = TypeAdapter(t)
         result: T = ta.validate_json(ans)
     except Exception as e:
+        print("exception begin #########")
+        print(question)
+        print(model)
         print(ans)
+        print("exception end #########")
         raise e
     return result, token_count

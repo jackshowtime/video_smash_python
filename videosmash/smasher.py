@@ -299,49 +299,49 @@ def analyse_contexts(
 def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tuple[list[EstimateHookResultModel], int]:
     """分析文本中能够吸引观众的句子"""
     hook_results: list[EstimateHookResultModel] = []
-    token_mount = 0;
+    token_amount = 0;
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
         print("=" * 100)
 
         hook_samples: list[EstimateHookSampleModel] = []  # 还是先置空好了，以后用过往存盘下来的优质案例，这里加速并行收益更大
         prompt = get_prompt_to_recognize_hook(hook_samples, parts, request_param)
-        print("prompt length:", count_string_tokens(prompt))
-        print("prompt content:")
+        print("analyse_hooks prompt length:", count_string_tokens(prompt))
+        print("panalyse_hooks rompt content:")
         print(prompt)
 
         hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                               request_param.gpt_model)
-        token_mount = token_mount + token_count
+        token_amount = token_amount + token_count
         hook_results.extend(hook_task_result)
 
     hook_results.sort(key=lambda x: -x.score)  # 按分数降序排
-    return hook_results, token_mount
+    return hook_results, token_amount
 
 
 def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\test.wav.srt'
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
-    clip_results, token_mount = clips_from_asr_event(asr_lines, request_param)
+    clip_results, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
     print("***********************************")
-    print(clip_results, ",token_mount:", token_mount)
+    print(clip_results, ",token_mount:", token_amount)
     return clip_results
 
 
-def clips(subtitles: str, request_param: RequestParam) -> Tuple[list[ClipSubtitleResult], int]:
+def clips(subtitles: str, request_param: RequestParam) -> Tuple[list[ClipSubtitleResult], int, list[EstimateHookResultModel]]:
     asr_lines: list[SSAEvent] = SSAFile.from_string(subtitles)
-    clips, token_mount = clips_from_asr_event(asr_lines, request_param)
-    return clips, token_mount
+    clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
+    return clips, token_amount, hook_samples
 
 
 def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam) -> Tuple[
-    list[ClipSubtitleResult], int]:
+    list[ClipSubtitleResult], int, list[EstimateHookResultModel]]:
     asr_sentences: list[ASRSentence] = list(
         ASRSentence(segment.start, segment.end, segment.text)
         for segment in asr_lines
     )
 
-    hook_samples, token_mount_hooks = analyse_hooks(asr_sentences, request_param)
-    context_results, token_mount_analyse = analyse_contexts(asr_sentences, hook_samples, request_param)
+    hook_samples, token_amount_hooks = analyse_hooks(asr_sentences, request_param)
+    context_results, token_amount_analyse = analyse_contexts(asr_sentences, hook_samples, request_param)
 
     clip_results: list[ClipSubtitleResult] = []
     for ctx in context_results:
@@ -351,4 +351,4 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
                                   start_time=start_time, end_time=end_title)
         clip_results.append(clip)
 
-    return clip_results, token_mount_hooks + token_mount_analyse
+    return clip_results, token_amount_hooks + token_amount_analyse, hook_samples

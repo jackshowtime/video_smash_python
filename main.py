@@ -22,7 +22,9 @@ def clip():
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
                                  , gpt_model=gpt_model, language=language, clips=clips)
 
-    clip_list, result['token_mount'] = smasher.clips(param_json.get("subtitle"), request_param)
+    clip_list, result['token_amount'], hook_samples = smasher.clips(param_json.get("subtitle"), request_param)
+
+    result['hooks'] = ''
 
     result['data'] = []
     for clip in clip_list:
