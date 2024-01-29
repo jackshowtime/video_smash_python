@@ -8,9 +8,11 @@ from jinja2 import Environment, FileSystemLoader, Template
 from pydantic import BaseModel
 from videosmash.clients.gpt_client import count_string_tokens, request_gpt_validated
 from videosmash.asr.asr_common import ASRSentence
+from videosmash.logger import LOGGER
 from videosmash.run_cmd import async_run_cmd
 import pysubs2
 from pysubs2 import SSAEvent, SSAFile
+
 
 SMASH_TPL_ENV = Environment(loader=FileSystemLoader(os.path.join(os.path.dirname(__file__), "templates")))
 
@@ -48,7 +50,8 @@ class ClipSubtitleResult(BaseModel):
 class RequestParam(BaseModel):
     recognize_prompt: Optional[str]  # 识别hook的提示词
     estimate_prompt: Optional[str]  # 评估的提示词
-    gpt_model: Optional[str]  # 使用gpt的模型
+    gpt_model: Optional[str]  # 一阶段使用gpt模型
+    estimate_gpt_model: Optional[str]  # 二阶段使用gpt模型
     language: Optional[str]   # 语言
     clips: Optional[str]     # 切片方式
 
@@ -276,14 +279,13 @@ def analyse_contexts(
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
     tasks = []
     for hook_result in hook_results[:5]:
-        print("=" * 100)
+        LOGGER.info("=" * 100)
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
-        print("prompt length:", count_string_tokens(prompt))
-        print("prompt content:")
-        print(prompt)
+        LOGGER.info("prompt length:{0}".format(count_string_tokens(prompt)))
+        LOGGER.info("prompt content:{0}".format(prompt))
 
         tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
-                                                         request_param.gpt_model))
+                                                         request_param.estimate_gpt_model))
 
     ctx_task_results: list[EstimateContextResultModel] = []
     token_mount = 0
@@ -301,13 +303,12 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
     hook_results: list[EstimateHookResultModel] = []
     token_amount = 0;
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
-        print("=" * 100)
+        LOGGER.info("=" * 100)
 
         hook_samples: list[EstimateHookSampleModel] = []  # 还是先置空好了，以后用过往存盘下来的优质案例，这里加速并行收益更大
         prompt = get_prompt_to_recognize_hook(hook_samples, parts, request_param)
-        print("analyse_hooks prompt length:", count_string_tokens(prompt))
-        print("panalyse_hooks rompt content:")
-        print(prompt)
+        LOGGER.info("analyse_hooks prompt length:{0}".format(count_string_tokens(prompt)))
+        LOGGER.info("analyse_hooks rompt content:{0}".format(prompt))
 
         hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                               request_param.gpt_model)
@@ -322,7 +323,7 @@ def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\test.wav.srt'
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
     clip_results, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
-    print("***********************************")
+    LOGGER.info("***********************************")
     print(clip_results, ",token_mount:", token_amount)
     return clip_results
 

@@ -2,6 +2,7 @@ from flask import request
 from flask import Flask
 
 from videosmash import smasher
+from videosmash.logger import LOGGER
 from videosmash.smasher import RequestParam
 
 app = Flask(__name__)
@@ -18,13 +19,17 @@ def clip():
     recognize_template = param_json.get("recognize_prompt")
     estimate_template = param_json.get("estimate_prompt")
     gpt_model = param_json.get("gpt_model")
+    estimate_gpt_model = param_json.get("estimate_gpt_model")
 
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
-                                 , gpt_model=gpt_model, language=language, clips=clips)
+                                 , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language=language, clips=clips)
 
+    LOGGER.info("request_param:{0}".format(request_param))
     clip_list, result['token_amount'], hook_samples = smasher.clips(param_json.get("subtitle"), request_param)
 
-    result['hooks'] = ''
+    result['hook'] = []
+    for hook in hook_samples:
+        result['hook'].append(hook.__dict__)
 
     result['data'] = []
     for clip in clip_list:

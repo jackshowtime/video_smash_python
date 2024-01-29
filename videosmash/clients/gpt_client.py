@@ -8,6 +8,8 @@ from typing import Literal, TypeVar, Final, Tuple
 from openai import OpenAI
 from pydantic import TypeAdapter
 
+from videosmash.logger import LOGGER
+
 
 def count_string_tokens(string: str, model_name: Literal["gpt-4", "gpt-3.5-turbo"] = "gpt-4") -> int:
     """
@@ -56,7 +58,8 @@ def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
     )
 
     token_count = completion.usage.prompt_tokens + 2 * completion.usage.completion_tokens
-    print(completion)
+    LOGGER.info("gpt_model:" + model)
+    LOGGER.info(completion)
     text = completion.choices[0].message.content
     assert text is not None
     return md_to_text(text), token_count
@@ -81,10 +84,10 @@ def request_gpt_validated(
         ta = TypeAdapter(t)
         result: T = ta.validate_json(ans)
     except Exception as e:
-        print("exception begin #########")
-        print(question)
-        print(model)
-        print(ans)
-        print("exception end #########")
+        LOGGER.error("exception begin #########")
+        LOGGER.error(question)
+        LOGGER.error(model)
+        LOGGER.error(ans)
+        LOGGER.error("exception end #########")
         raise e
     return result, token_count
