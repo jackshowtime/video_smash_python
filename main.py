@@ -1,3 +1,4 @@
+import openai
 from flask import request
 from flask import Flask
 
@@ -25,16 +26,23 @@ def clip():
                                  , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language=language, clips=clips)
 
     LOGGER.info("request_param:{0}".format(request_param))
-    clip_list, result['token_amount'], hook_samples = smasher.clips(param_json.get("subtitle"), request_param)
+    try:
+        clip_list, result['token_amount'], hook_samples = smasher.clips(param_json.get("subtitle"), request_param)
 
-    result['hook'] = []
-    for hook in hook_samples:
-        result['hook'].append(hook.__dict__)
+        result['hook'] = []
+        for hook in hook_samples:
+            result['hook'].append(hook.__dict__)
 
-    result['data'] = []
-    for clip in clip_list:
-        result['data'].append(clip.__dict__)
-
+        result['data'] = []
+        for clip in clip_list:
+            result['data'].append(clip.__dict__)
+    except openai.BadRequestError as e:
+        result['code'] = e.status_code
+        result['msg'] = e.message
+    except Exception as ee:
+        result['code'] = 500
+        result['msg'] = 'system exception'
+        LOGGER.error(ee)
     return result
 
 
