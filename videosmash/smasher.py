@@ -1,18 +1,14 @@
 import os
-import asyncio
-import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Iterable, Literal, Any, Coroutine, Tuple, Optional
+from typing import Iterable, Literal, Tuple, Optional
 from typing_extensions import Self
-from jinja2 import Environment, FileSystemLoader, Template
+from jinja2 import Environment, FileSystemLoader
 from pydantic import BaseModel
 from videosmash.clients.gpt_client import count_string_tokens, request_gpt_validated
 from videosmash.asr.asr_common import ASRSentence
 from videosmash.logger import LOGGER
-from videosmash.run_cmd import async_run_cmd
 import pysubs2
 from pysubs2 import SSAEvent, SSAFile
-
 
 SMASH_TPL_ENV = Environment(loader=FileSystemLoader(os.path.join(os.path.dirname(__file__), "templates")))
 
@@ -52,8 +48,8 @@ class RequestParam(BaseModel):
     estimate_prompt: Optional[str]  # 评估的提示词
     gpt_model: Optional[str]  # 一阶段使用gpt模型
     estimate_gpt_model: Optional[str]  # 二阶段使用gpt模型
-    language: Optional[str]   # 语言
-    clips: Optional[str]     # 切片方式
+    language: Optional[str]  # 语言
+    clips: Optional[str]  # 切片方式
 
 
 class EstimateHookSampleModel(EstimateHookResultModel):
@@ -95,7 +91,7 @@ class ShortVideoResult(BaseModel):
 def _extract_context_of_hook_result(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
-        token_limit: int = 2048
+        token_limit: int = 1024
 ) -> list[tuple[int, ASRSentence]]:
     token_count = 0
 
@@ -145,7 +141,7 @@ def get_prompt_to_estimate_context(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
         request_param: RequestParam,
-        token_limit: int = 2048,
+        token_limit: int = 1024,
 ) -> str:
     hook_lines = list(lines[i] for i in hook_result.seq)
     context_lines = _extract_context_of_hook_result(hook_result=hook_result, lines=lines, token_limit=token_limit)
@@ -153,119 +149,6 @@ def get_prompt_to_estimate_context(
     if request_param.estimate_prompt:
         template = SMASH_TPL_ENV.from_string(request_param.estimate_prompt)
     return template.render(hook_lines=hook_lines, context_lines=context_lines)
-
-
-def read_video_length(filename: str) -> int:
-    """返回毫秒"""
-    result = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
-                             "format=duration", "-of",
-                             "default=noprint_wrappers=1:nokey=1", filename],
-                            stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT)
-    return int(float(result.stdout) * 1000)  # 虽然命令返回的是秒，但这里为了跟ASR统一，还是改成整数毫秒
-
-
-def iter_video_clips(
-        seq: list[int],
-        lines: list[ASRSentence],
-        prepare_time: float = 1,  # 首句开始前的等待时间
-        tail_time: float = 1,  # 尾句结束后的等待时间
-        safe_gap: float = 0.3,  # 首尾句截断的安全时间（即首句的上一句话要在视频开始的300ms之前，尾句的下一句话要在视频结束的300ms之后）
-) -> Iterable[tuple[float, float]]:
-    last_index = seq[0]
-    last_end = 0 if last_index == 0 else lines[last_index - 1].end_time
-    clip_start = max(lines[last_index].start_time - prepare_time, last_end + safe_gap)
-
-    for index in seq[1:]:
-        if index - last_index == 1:
-            last_index = index
-            continue
-        else:
-            end_time = max(
-                lines[last_index].end_time,
-                min(
-                    lines[last_index].end_time + tail_time,
-                    lines[last_index + 1].start_time - safe_gap
-                )
-            )
-            yield clip_start, end_time
-            last_end = end_time
-            last_index = index
-            clip_start = min(
-                lines[last_index].start_time,
-                max(
-                    lines[last_index].start_time - prepare_time,
-                    last_end + safe_gap
-                )
-            )
-
-    if last_index + 1 == len(lines) - 1:
-        last_end_gaped = lines[last_index + 1].start_time - safe_gap
-    else:
-        last_end_gaped = lines[-1].end_time + tail_time  # 这里其实应该是视频全长减去safe_gap，不过暂且相信ffmpeg会处理好这件事情，我们这里只给出我们希望的最长留白即可
-
-    yield clip_start, max(
-        lines[last_index].end_time,
-        min(
-            lines[last_index].end_time + tail_time,
-            last_end_gaped
-        )
-    )
-
-
-def make_short_video_cmd(long_video_path: str, output_path: str, clips: list[tuple[float, float]]) -> str:
-    """
-    命令行参考的是这份答案实现的：https://superuser.com/questions/1229945/ffmpeg-split-video-and-merge-back
-    另外mp4的音频编码vscode里不能直接播放，为了便于开发测试，这里加了一层转mp3格式
-    """
-    cmd_template = Template("""
-ffmpeg -y -i "{{long_video_path}}" -filter_complex "\
-{% for s, e in clips -%}
-[0:v]trim={{s}}:{{e}},setpts=PTS-STARTPTS[v{{loop.index}}]; \
-[0:a]atrim={{s}}:{{e}},asetpts=PTS-STARTPTS[a{{loop.index}}]; \
-{% endfor -%}
-{% for s, e in clips %}[v{{loop.index}}][a{{loop.index}}]{%- endfor -%}
-concat=n={{clips|length}}:v=1:a=1[outv][outa]" \
--map "[outv]" -map "[outa]" -c:a mp3 "{{output_path}}"
-""".strip()
-                            )
-    return cmd_template.render(
-        long_video_path=long_video_path,
-        output_path=output_path,
-        clips=clips
-    )
-
-
-async def make_short_videos_from_context_results(
-        long_video_path: str,
-        lines: list[ASRSentence],
-        ctx_results: list[EstimateContextResultModel],
-        output_dir: str
-) -> list[ShortVideoResult]:
-    os.makedirs(output_dir, exist_ok=True)
-    video_name_ext = os.path.basename(long_video_path)
-    video_name, ext = os.path.splitext(video_name_ext)
-    short_video_results: list[ShortVideoResult] = []
-    cmd_tasks: list[Coroutine[Any, Any, int | None]] = []
-
-    for ctx_result in ctx_results:
-        output_file_name = f"{video_name}.{'_'.join(map(str, ctx_result.seq))}{ext}"
-        output_path = os.path.join(output_dir, output_file_name)
-        clips = list(iter_video_clips(ctx_result.seq, lines))
-        cmd = make_short_video_cmd(long_video_path, output_path, clips)
-        cmd_tasks.append(async_run_cmd(cmd))
-        short_video_results.append(ShortVideoResult(
-            ctx_result=ctx_result,
-            lines=list(lines[i] for i in ctx_result.seq),
-            short_video_file_path=output_path,
-            short_video_cmd_ret=None,
-        ))
-
-    proc_results = await asyncio.gather(*cmd_tasks)
-    for sr, pr in zip(short_video_results, proc_results):
-        sr.short_video_cmd_ret = pr
-
-    return short_video_results
 
 
 _GLOBAL_THREAD_POOL_EXECUTOR = ThreadPoolExecutor(max_workers=50)
@@ -281,34 +164,46 @@ def analyse_contexts(
     for hook_result in hook_results[:5]:
         LOGGER.info("=" * 100)
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
-        LOGGER.info("prompt length:{0}".format(count_string_tokens(prompt)))
-        LOGGER.info("prompt content:{0}".format(prompt))
+        LOGGER.info("prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
 
         tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
                                                          request_param.estimate_gpt_model))
 
     ctx_task_results: list[EstimateContextResultModel] = []
-    token_mount = 0
+    token_amount = 0
+
+    seq_set = set()
     for future in as_completed(tasks):
         ctx_result, token_count = future.result()
-        token_mount = token_mount + token_count
+        # 去除重复，以及不合理的数据
+        first = ctx_result.seq[0]
+        last = ctx_result.seq[-1]
+        if first >= last:
+            continue
+
+        seq_key = "{0}-{1}".format(first, last)
+        if seq_key in seq_set:
+            continue
+
+        seq_set.add(seq_key)
+
+        token_amount = token_amount + token_count
         ctx_task_results.append(ctx_result)
 
     ctx_task_results.sort(key=lambda x: -x.score)
-    return ctx_task_results, token_mount
+    return ctx_task_results, token_amount
 
 
 def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tuple[list[EstimateHookResultModel], int]:
     """分析文本中能够吸引观众的句子"""
     hook_results: list[EstimateHookResultModel] = []
-    token_amount = 0;
+    token_amount = 0
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
         LOGGER.info("=" * 100)
 
         hook_samples: list[EstimateHookSampleModel] = []  # 还是先置空好了，以后用过往存盘下来的优质案例，这里加速并行收益更大
         prompt = get_prompt_to_recognize_hook(hook_samples, parts, request_param)
-        LOGGER.info("analyse_hooks prompt length:{0}".format(count_string_tokens(prompt)))
-        LOGGER.info("analyse_hooks rompt content:{0}".format(prompt))
+        LOGGER.info("analyse_hooks prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
 
         hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                               request_param.gpt_model)
@@ -328,7 +223,8 @@ def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     return clip_results
 
 
-def clips(subtitles: str, request_param: RequestParam) -> Tuple[list[ClipSubtitleResult], int, list[EstimateHookResultModel]]:
+def clips(subtitles: str, request_param: RequestParam) -> Tuple[
+    list[ClipSubtitleResult], int, list[EstimateHookResultModel]]:
     asr_lines: list[SSAEvent] = SSAFile.from_string(subtitles)
     clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
     return clips, token_amount, hook_samples

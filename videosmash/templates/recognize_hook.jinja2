@@ -36,7 +36,7 @@ there might be a sub-sequence of lines that could act as a good hook sentence.
 please estimate the lines, tell me the sequence of lines, and score (0 to 1) about how good can those lines be used as a hook sentence.
 your reply must be valid list of json object:
 - the list contains items with score above 0.5 only
-- each object contains field: "seq", "type", "score", "reason"
+- each object contains field: "seq", "type", "score"
     - "seq" is the indexes of lines that forms a good hook sentence, indexes must be consequtive
     - "type" field of each object, must be one "start" or "end", "start" means relevant content could be found after the sentence, "end" means we need to find relevant information before this sentence.
 - for example: [{"seq": [2, 3], "score": 0.7, "type": "start"}, {"seq": [5, 6, 7], "score": 0.9, "type": "end"}]

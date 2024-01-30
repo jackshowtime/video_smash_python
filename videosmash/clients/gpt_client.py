@@ -79,15 +79,18 @@ def request_gpt_validated(
         question: str,
         t: type[T],
         model: str = _DEFAULT_MODEL_NAME) -> Tuple[T, int]:
+    ans = None
     try:
         ans, token_count = request_gpt(question, model)
+        print(model)
         ta = TypeAdapter(t)
         result: T = ta.validate_json(ans)
     except Exception as e:
         LOGGER.error("exception begin #########")
-        LOGGER.error(question)
-        LOGGER.error(model)
-        LOGGER.error(ans)
+        LOGGER.error("question:{0}".format(question))
+        LOGGER.error("model:{0}".format(model))
+        LOGGER.error("ans:{0}".format(ans))
         LOGGER.error("exception end #########")
+        LOGGER.error("e:{0}".format(e))
         raise e
     return result, token_count
