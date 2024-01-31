@@ -2,15 +2,61 @@ import openai
 from flask import request
 from flask import Flask
 
-from videosmash import smasher
+from videosmash import smasher, jwt_tool
 from videosmash.logger import LOGGER
 from videosmash.smasher import RequestParam
 
 app = Flask(__name__)
 
 
+@app.route('/api/gen_token', methods=['POST'])
+def gen_token():
+    """
+    用于管理员生成token，分发给其他人试用
+    """
+    jwt_token = request.headers.get("token")
+    is_admin = jwt_tool.is_admin(jwt_token)
+    if not is_admin:
+        return {'code': 403, 'msg': 'user forbidden'}
+
+    email = request.json.get('email')
+    token = ''
+    if email:
+        token = jwt_tool.gen_token(email)
+
+    return {'code': 200, 'msg': 'success', 'token': token}
+
+
+@app.route('/api/user_info', methods=['POST'])
+def user_info():
+    """
+     获取用户的邮箱地址
+    """
+    jwt_token = request.headers.get("token")
+    email = jwt_tool.decode_email(jwt_token)
+    if not email:
+        return {'code': 403, 'msg': 'user forbidden'}
+
+    return {'code': 200, 'msg': 'success', 'email': email}
+
+
+@app.route('/api/clip_verify', methods=['POST'])
+def clip_with_jwt_token():
+    """
+    带token的clip接口，权限不足时返回403
+    """
+    jwt_token = request.headers.get("token")
+    email = jwt_tool.decode_email(jwt_token)
+    if not email:
+        return {'code': 403, 'msg': 'user forbidden'}
+    return clip()
+
+
 @app.route('/api/clip', methods=['POST'])
 def clip():
+    """
+    clip接口，未来会去掉，只保留带校验的接口
+    """
     result = {'code': 200, 'msg': 'success'}
     param_json = request.json
     language = param_json.get("language")

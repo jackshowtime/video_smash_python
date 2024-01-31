@@ -82,7 +82,6 @@ def request_gpt_validated(
     ans = None
     try:
         ans, token_count = request_gpt(question, model)
-        print(model)
         ta = TypeAdapter(t)
         result: T = ta.validate_json(ans)
     except Exception as e:
