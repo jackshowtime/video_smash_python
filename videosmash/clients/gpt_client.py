@@ -52,14 +52,16 @@ def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
         model=model,
         # response_format={"type": "json_object"},
         messages=[
-            {"role": "system", "content": "你是一个地道的中国人，是一名专业的编剧，你非常认真严谨"},
+            {"role": "system", "content": ""},
             {"role": "user", "content": question}
         ]
     )
 
+    LOGGER.info("*" * 50)
+    LOGGER.info("gpt request:{0}".format(question))
     token_count = completion.usage.prompt_tokens + 2 * completion.usage.completion_tokens
-    LOGGER.info("gpt_model:" + model)
-    LOGGER.info(completion)
+    LOGGER.info("gpt response -- gpt_model:" + model)
+    LOGGER.info("gpt response -- gpt completion:{0}".format(completion))
     text = completion.choices[0].message.content
     assert text is not None
     return md_to_text(text), token_count

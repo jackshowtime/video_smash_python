@@ -162,9 +162,9 @@ def analyse_contexts(
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
     tasks = []
     for hook_result in hook_results[:5]:
-        LOGGER.info("=" * 100)
+        # LOGGER.info("=" * 100)
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
-        LOGGER.info("prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
+        # LOGGER.info("prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
 
         tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
                                                          request_param.estimate_gpt_model))
@@ -199,11 +199,11 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
     hook_results: list[EstimateHookResultModel] = []
     token_amount = 0
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
-        LOGGER.info("=" * 100)
+        # LOGGER.info("=" * 100)
 
         hook_samples: list[EstimateHookSampleModel] = []  # 还是先置空好了，以后用过往存盘下来的优质案例，这里加速并行收益更大
         prompt = get_prompt_to_recognize_hook(hook_samples, parts, request_param)
-        LOGGER.info("analyse_hooks prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
+        # LOGGER.info("analyse_hooks prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
 
         hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                               request_param.gpt_model)
@@ -219,7 +219,7 @@ def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
     clip_results, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
     LOGGER.info("***********************************")
-    print(clip_results, ",token_mount:", token_amount)
+    LOGGER.info("token_amount: {0}, clip result: {1}".format(token_amount, clip_results))
     return clip_results
 
 

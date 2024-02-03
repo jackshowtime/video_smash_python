@@ -1,280 +1,232 @@
-1
-00:00:00,123 --> 00:00:03,123
-啊 你們好呀
-
-2
-00:00:03,123 --> 00:00:08,123
-脫口秀演員的時尚門檻有多低
-
-3
-00:00:08,123 --> 00:00:11,123
-我都能成為時尚的代表
-
-4
-00:00:11,123 --> 00:00:12,123
-特別奇怪
-
-5
-00:00:12,123 --> 00:00:14,123
-當然想想好像也能理解
-
-6
-00:00:14,123 --> 00:00:16,123
-因為大部分演員都是男的嘛
-
-7
-00:00:16,123 --> 00:00:18,123
-對吧 脫口秀演員男性居多
-
-8
-00:00:18,123 --> 00:00:21,123
-而男的對自己的外貌啊
-
-9
-00:00:21,123 --> 00:00:24,123
-有一種與生俱來的自信
-
-10
-00:00:24,123 --> 00:00:28,123
-就像你們女生出門前什麼
-
-11
-00:00:28,123 --> 00:00:31,123
-照鏡子是看自己妝化得好不好啊
-
-12
-00:00:31,123 --> 00:00:32,123
-衣服穿得對不對
-
-13
-00:00:32,123 --> 00:00:34,123
-我們出門前照鏡子
-
-14
-00:00:34,123 --> 00:00:36,123
-就是為了單純的確認一下自己
-
-15
-00:00:36,123 --> 00:00:38,123
-是不是仍然那麼帥
-
-16
-00:00:38,123 --> 00:00:41,123
-往鏡子前一站
-
-17
-00:00:41,123 --> 00:00:44,123
-我怎麼這麼好看
-
-18
-00:00:44,123 --> 00:00:52,123
-這就是為什麼一個男的長得再難看
-
-19
-00:00:52,123 --> 00:00:54,123
-也很少會去考慮整容
-
-20
-00:00:54,123 --> 00:00:57,123
-即使他自己就是一個整容醫生
-
-21
-00:00:57,123 --> 00:00:58,123
-上次我在公交站
-
-22
-00:00:58,123 --> 00:01:00,123
-看到一個整容醫院的廣告
-
-23
-00:01:00,123 --> 00:01:03,123
-有七八個肥頭大耳的中年男性
-
-24
-00:01:03,123 --> 00:01:05,123
-穿著白大褂站成一排
-
-25
-00:01:05,123 --> 00:01:06,123
-下面一行字
-
-26
-00:01:06,123 --> 00:01:09,123
-你的美麗是我們的首要目標
-
-27
-00:01:09,123 --> 00:01:10,123
-看完我就想
-
-28
-00:01:10,123 --> 00:01:12,123
-啊 你們的首要目標
-
-29
-00:01:12,123 --> 00:01:15,123
-難道不應該是互相整整嗎
-
-30
-00:01:15,123 --> 00:01:19,123
-當然我沒法代表時尚
-
-31
-00:01:19,123 --> 00:01:21,123
-更重要的原因就是
-
-32
-00:01:21,123 --> 00:01:24,123
-這兩年我開始脫髮了
-
-33
-00:01:25,123 --> 00:01:27,123
-我覺得沒有任何時尚的人
-
-34
-00:01:27,123 --> 00:01:30,123
-可以抵抗得住脫髮的打擊
-
-35
-00:01:30,123 --> 00:01:32,123
-哪怕你是全球最典型的超模
-
-36
-00:01:32,123 --> 00:01:33,123
-也不可以
-
-37
-00:01:33,123 --> 00:01:35,123
-你們想要是哪天
-
-38
-00:01:35,123 --> 00:01:37,123
-一個唯密天使
-
-39
-00:01:37,123 --> 00:01:38,123
-在替台上走著走著
-
-40
-00:01:38,123 --> 00:01:40,123
-啪唧一下假髮掉
-
-41
-00:01:40,123 --> 00:01:42,123
-那觀眾看了得是什麼反應
-
-42
-00:01:42,123 --> 00:01:46,123
-哦 原來這就是維多利亞的秘密啊
-
-43
-00:01:46,123 --> 00:01:50,123
-當然脫髮還可以是一件
-
-44
-00:01:50,123 --> 00:01:52,123
-很恐怖的事情
-
-45
-00:01:52,123 --> 00:01:54,123
-字面意義上的恐怖
-
-46
-00:01:54,123 --> 00:01:57,123
-比如張東升
-
-47
-00:01:57,123 --> 00:02:00,123
-我覺得如果今年
-
-48
-00:02:00,123 --> 00:02:02,123
-有哪個直髮機構
-
-49
-00:02:02,123 --> 00:02:04,123
-找來秦浩做代言
-
-50
-00:02:04,123 --> 00:02:07,123
-那我真的很難拒絕
-
-51
-00:02:07,123 --> 00:02:09,123
-張東升面帶微笑
-
-52
-00:02:09,123 --> 00:02:10,123
-看著鏡頭
-
-53
-00:02:10,123 --> 00:02:13,123
-緩緩摘下自己的假髮
-
-54
-00:02:13,123 --> 00:02:17,123
-你看我還有機會嗎
-
-55
-00:02:17,123 --> 00:02:18,123
-這時候一個一聲
-
-56
-00:02:18,123 --> 00:02:19,123
-啪的一下笑出來
-
-57
-00:02:19,123 --> 00:02:21,123
-呦 當然呦
-
-58
-00:02:21,123 --> 00:02:24,123
-來到醫院從直髮到養護
-
-59
-00:02:24,123 --> 00:02:25,123
-為您提供一條龍服務
-
-60
-00:02:25,123 --> 00:02:26,123
-讓男人的頭頂
-
-61
-00:02:26,123 --> 00:02:29,123
-從此徹底告別隱秘的角落
-
-62
-00:02:29,123 --> 00:02:34,123
-好行行行
-
-63
-00:02:34,123 --> 00:02:36,123
-不說這些不時尚的東西
-
-64
-00:02:36,123 --> 00:02:39,123
-接下來的這兩位表演嘉賓呢
-
-65
-00:02:39,123 --> 00:02:41,123
-非常的時尚
-
-66
-00:02:41,123 --> 00:02:43,123
-他們是乃萬
-
-67
-00:02:43,123 --> 00:02:48,123
-何蓋
-
-68
-00:02:48,123 --> 00:02:50,123
-好
-
-69
-00:02:50,123 --> 00:02:54,123
-有請說唱組合乃蓋
-
-70
-00:02:54,123 --> 00:02:56,123
-好
-
+00:00:00,000-->00:00:03,000
+[MUSIC PLAYING]
+00:00:03,000-->00:00:13,000
+[APPLAUSE]
+00:00:13,000-->00:00:16,000
+[MUSIC PLAYING]
+00:00:16,000-->00:00:20,000
+[INAUDIBLE]
+00:00:20,000-->00:00:23,000
+[APPLAUSE]
+00:00:24,000-->00:00:27,000
+[APPLAUSE]
+00:00:27,000-->00:00:41,000
+ What if I was to tell you that a game of peek-a-boo could change the world?
+00:00:41,000-->00:00:44,000
+ Sounds impossible, right?
+00:00:44,000-->00:00:48,000
+ Well, I'm here today to prove it's not.
+00:00:48,000-->00:00:52,000
+ Hi, I'm Molly, and I'm Sabin, and this is my little friend, Aari.
+00:00:52,000-->00:00:55,000
+ Say hi, Aari.
+00:00:55,000-->00:00:57,000
+ Hi.
+00:00:57,000-->00:01:00,000
+ Oh, and this is my neighbour, Alma Jot.
+00:01:00,000-->00:01:09,000
+ He has to take Aari away now to get ready for our experiment, but don't worry,
+they'll be back.
+00:01:09,000-->00:01:16,000
+ My talk today is about some powerful things you grown-ups can do, a shape
+others' children, and the adults will become.
+00:01:16,000-->00:01:17,000
+ How do I know?
+00:01:17,000-->00:01:21,000
+ Because my parents and people around me did them early and often.
+00:01:21,000-->00:01:24,000
+ I know not all kids are as lucky.
+00:01:24,000-->00:01:29,000
+ Some of my friends, some kids at my school, and many around the world.
+00:01:29,000-->00:01:33,000
+ And I would really like to help change that.
+00:01:33,000-->00:01:40,000
+ Thanks to scientists, we now know just how important the first five years are
+for our health and development.
+00:01:40,000-->00:01:42,000
+ Especially our brains.
+00:01:42,000-->00:01:48,000
+ Aari started learning one before he was even born from inside his mummy's
+tummy.
+00:01:48,000-->00:01:55,000
+ When Aari was born, he was tiny, and he cried all the time.
+00:01:55,000-->00:02:01,000
+ He was always hungry, and he perps a lot.
+00:02:01,000-->00:02:05,000
+ Now, he laughs and giggles and makes funny noises.
+00:02:05,000-->00:02:08,000
+ But those are just the changes we hear and see.
+00:02:08,000-->00:02:12,000
+ There's way more going on inside.
+00:02:12,000-->00:02:16,000
+ So, let's talk more about our brains.
+00:02:16,000-->00:02:22,000
+ The blue bag is the rough size and weight of a healthy baby's brain above.
+00:02:22,000-->00:02:27,000
+ The red one is a baby's brain after the first year.
+00:02:27,000-->00:02:30,000
+ It almost doubles in volume.
+00:02:30,000-->00:02:38,000
+ And by my age, it's almost 90% the volume of an adult brain.
+00:02:38,000-->00:02:45,000
+ Our brains felt faster in our early years than at any other time in our lives.
+00:02:45,000-->00:02:51,000
+ It can create up to one million-year-old connections every second.
+00:02:51,000-->00:02:54,000
+ But we need your help.
+00:02:54,000-->00:02:58,000
+ Our healthy development depends on these top five things.
+00:02:58,000-->00:03:00,000
+ One, connecting.
+00:03:00,000-->00:03:02,000
+ Two, talking.
+00:03:02,000-->00:03:04,000
+ Three, playing.
+00:03:04,000-->00:03:06,000
+ Four, a healthy home.
+00:03:06,000-->00:03:08,000
+ Five, community.
+00:03:08,000-->00:03:12,000
+ All of this helps our brains and does reach our full potential.
+00:03:12,000-->00:03:17,000
+ So, what something you can do that can really make a difference?
+00:03:17,000-->00:03:20,000
+ Scientists call it "Serve and Return".
+00:03:20,000-->00:03:26,000
+ That's just a grown-up way of saying, connect, talk, and play with us.
+00:03:26,000-->00:03:29,000
+ And here's the really big news.
+00:03:29,000-->00:03:32,000
+ Amajo, are you ready?
+00:03:32,000-->00:03:33,000
+ Ready.
+00:03:33,000-->00:03:37,000
+ Copycat games, build imagination and empathy.
+00:03:37,000-->00:03:39,000
+ And?
+00:03:39,000-->00:03:45,000
+ Naming games, build vocabulary and attention.
+00:03:45,000-->00:03:46,000
+ Daddy.
+00:03:46,000-->00:03:47,000
+ Daddy.
+00:03:47,000-->00:03:48,000
+ Daddy.
+00:03:48,000-->00:03:49,000
+ Daddy.
+00:03:49,000-->00:03:50,000
+ Daddy.
+00:03:50,000-->00:03:52,000
+ And games like Peekaboo.
+00:03:52,000-->00:03:53,000
+ Yep, Peekaboo.
+00:03:53,000-->00:03:56,000
+ Actually build memory and trust.
+00:03:56,000-->00:03:58,000
+ Peekaboo.
+00:03:58,000-->00:04:03,000
+ Each time you talk to us, play with us, make us laugh.
+00:04:03,000-->00:04:08,000
+ It not only builds and strengthens our relationships and mental health.
+00:04:08,000-->00:04:13,000
+ It actually teaches us some of the most important life skills.
+00:04:13,000-->00:04:21,000
+ From making friends to taking a test, to getting a job, to one day, maybe even
+starting a family of our own.
+00:04:21,000-->00:04:24,000
+ Interactions early in optimism matter.
+00:04:24,000-->00:04:30,000
+ Take it from me, the seven year old up here, talking about brains aren't.
+00:04:30,000-->00:04:35,000
+ Okay, now, let's see what happens when the connection is taken away.
+00:04:35,000-->00:04:40,000
+ So now he's trying to get his dad's attention again.
+00:04:40,000-->00:04:45,000
+ He's reaching out like, "That was fun! Why have you stopped?"
+00:04:45,000-->00:04:53,000
+ I know it's important for adults to use their devices sometimes.
+00:04:53,000-->00:04:58,000
+ But kids are hardwired to seek out meaningful connections.
+00:04:58,000-->00:05:02,000
+ Not receiving them causes confusion and stress.
+00:05:02,000-->00:05:06,000
+ Okay, I'm a jo-- please re-engage.
+00:05:06,000-->00:05:09,000
+ That's it, honey.
+00:05:09,000-->00:05:20,000
+ Now, what's a whole childhood was like that last 30 seconds.
+00:05:20,000-->00:05:23,000
+ How hard it would be for a child to feel calm.
+00:05:23,000-->00:05:26,000
+ To feel safe.
+00:05:26,000-->00:05:28,000
+ To learn to trust anyone.
+00:05:28,000-->00:05:32,000
+ And the lifelong impact that would have.
+00:05:32,000-->00:05:36,000
+ That makes me feel sad.
+00:05:36,000-->00:05:48,000
+ Ari only reacted the way he did and recovered so quickly because the
+connection between him and his dad is usually so strong.
+00:05:48,000-->00:05:54,000
+ The positive relationships with the grownups in our lives give kids the
+confidence we need.
+00:05:54,000-->00:05:58,000
+ To try new things.
+00:05:58,000-->00:06:00,000
+ To explore.
+00:06:00,000-->00:06:02,000
+ And be a kid.
+00:06:02,000-->00:06:12,000
+ So please try remember the most special period for our development is the
+first five years.
+00:06:12,000-->00:06:15,000
+ Sparring Querm inside, not me's tummy.
+00:06:15,000-->00:06:18,000
+ Was something really impactful you can do?
+00:06:18,000-->00:06:21,000
+ Serve and return.
+00:06:21,000-->00:06:23,000
+ And when?
+00:06:23,000-->00:06:26,000
+ Early and often.
+00:06:26,000-->00:06:30,000
+ Please give it up for Amishot and Ari.
+00:06:30,000-->00:06:45,000
+ Every moment together is an opportunity to connect, talk and play.
+00:06:45,000-->00:06:52,000
+ Imagine the difference we could make if everyone everywhere did this.
+00:06:53,000-->00:06:56,000
+ To us, the children.
+00:06:56,000-->00:07:03,000
+ It's so much more than just a game.
+00:07:03,000-->00:07:06,000
+ It's our future.
+00:07:06,000-->00:07:08,000
+ Thank you.
+00:07:08,000-->00:07:13,000
+ Say, pick up a really can't change the world.
+00:07:13,000-->00:07:15,000
+[Applause]
+00:07:15,000-->00:07:17,000
+[Applause]
+00:07:17,000-->00:07:19,000
+[Applause]
+00:07:19,000-->00:07:21,000
+[Applause]
+00:07:22,000-->00:07:24,000
+[Applause]
+00:07:24,000-->00:07:26,000
+[Applause]
+00:07:26,000-->00:07:28,000
+[Applause]
+00:07:28,000-->00:07:30,000
+[Applause]
+00:07:30,000-->00:07:32,000
+[Applause]
+00:07:32,000-->00:07:34,000
+[Applause]
+00:07:34,000-->00:07:37,160
+ (audience applauding)
+00:07:37,160-->00:07:47,160
+[MUSIC]

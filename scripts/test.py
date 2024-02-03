@@ -27,6 +27,6 @@ if __name__ == '__main__':
 
     LOGGER.info("request_param:{0}".format(request_param))
 
-    print(smasher.test(request_param))
+    smasher.test(request_param)
 
 
