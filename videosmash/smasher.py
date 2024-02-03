@@ -199,7 +199,6 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
     hook_results: list[EstimateHookResultModel] = []
     token_amount = 0
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
-        # LOGGER.info("=" * 100)
 
         hook_samples: list[EstimateHookSampleModel] = []  # 还是先置空好了，以后用过往存盘下来的优质案例，这里加速并行收益更大
         prompt = get_prompt_to_recognize_hook(hook_samples, parts, request_param)
@@ -227,6 +226,7 @@ def clips(subtitles: str, request_param: RequestParam) -> Tuple[
     list[ClipSubtitleResult], int, list[EstimateHookResultModel]]:
     asr_lines: list[SSAEvent] = SSAFile.from_string(subtitles)
     clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
+    LOGGER.info("token_amount: {0}".format(token_amount))
     return clips, token_amount, hook_samples
 
 

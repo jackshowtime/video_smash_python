@@ -58,10 +58,10 @@ def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
     )
 
     LOGGER.info("*" * 50)
-    LOGGER.info("gpt request:{0}".format(question))
+    LOGGER.info("gpt request:\n{0}".format(question))
     token_count = completion.usage.prompt_tokens + 2 * completion.usage.completion_tokens
-    LOGGER.info("gpt response -- gpt_model:" + model)
-    LOGGER.info("gpt response -- gpt completion:{0}".format(completion))
+    LOGGER.info("gpt response -- gpt_model: " + model)
+    LOGGER.info("gpt response -- gpt completion:\n{0}".format(completion))
     text = completion.choices[0].message.content
     assert text is not None
     return md_to_text(text), token_count
@@ -88,10 +88,10 @@ def request_gpt_validated(
         result: T = ta.validate_json(ans)
     except Exception as e:
         LOGGER.error("exception begin #########")
-        LOGGER.error("question:{0}".format(question))
-        LOGGER.error("model:{0}".format(model))
-        LOGGER.error("ans:{0}".format(ans))
+        LOGGER.error("question: {0}".format(question))
+        LOGGER.error("model: {0}".format(model))
+        LOGGER.error("ans: {0}".format(ans))
         LOGGER.error("exception end #########")
-        LOGGER.error("e:{0}".format(e))
+        LOGGER.error("e: {0}".format(e))
         raise e
     return result, token_count

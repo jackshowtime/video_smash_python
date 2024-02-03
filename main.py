@@ -1,6 +1,7 @@
 import openai
 from flask import request
 from flask import Flask
+import json
 
 from videosmash import smasher, jwt_tool
 from videosmash.logger import LOGGER
@@ -71,13 +72,14 @@ def clip():
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
                                  , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language=language, clips=clips)
 
-    LOGGER.info("request_param:{0}".format(request_param))
+    LOGGER.info("request_param: {0}".format(request_param))
     try:
         clip_list, result['token_amount'], hook_samples = smasher.clips(param_json.get("subtitle"), request_param)
 
         result['hook'] = []
         for hook in hook_samples:
             result['hook'].append(hook.__dict__)
+        result['hooks'] = json.dumps(result['hook'])
 
         result['data'] = []
         for clip in clip_list:
