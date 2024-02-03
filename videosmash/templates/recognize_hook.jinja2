@@ -7,13 +7,6 @@ Hook sentences should be
 - straightforward, normal people without any professional training should understand such content in seconds.
 - clear, not too much words.
 
-{% if samples -%}
-here are {{samples|length}} samples:
-{% for sample in samples -%}
-(score: {{sample.score}}) {{sample.line.text}}
-{% endfor -%}
-{% endif -%}
-
 here are {{parts|length}} lines of text
 {% for i, line in parts -%}
 {{i}}. {{line.text}}

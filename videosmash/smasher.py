@@ -66,12 +66,21 @@ class EstimateHookSampleModel(EstimateHookResultModel):
         )
 
 
-def get_prompt_to_recognize_hook(samples: list[EstimateHookSampleModel], parts: list[tuple[int, ASRSentence]],
+def get_prompt_to_recognize_hook(parts: list[tuple[int, ASRSentence]],
                                  request_param: RequestParam) -> str:
     template = SMASH_TPL_ENV.get_template("recognize_hook.jinja2")
     if request_param.recognize_prompt:
         template = SMASH_TPL_ENV.from_string(request_param.recognize_prompt)
-    return template.render(samples=samples, parts=parts)
+    return template.render(parts=parts)
+
+
+def get_request_content_tookens(parts: list[tuple[int, ASRSentence]]) -> int:
+    '''
+    计算请求内容的大致token数据
+    '''
+    template = SMASH_TPL_ENV.get_template("request_content.jinja2")
+    prompt = template.render(parts=parts)
+    return count_string_tokens(prompt)
 
 
 class EstimateContextResultModel(BaseModel):
@@ -198,11 +207,16 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
     """分析文本中能够吸引观众的句子"""
     hook_results: list[EstimateHookResultModel] = []
     token_amount = 0
+
+    # 估算请求内容的token数
+    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=1000000)):
+        request_content_tokens = get_request_content_tookens(parts)
+        LOGGER.info("request_content_tokens estimate: {0}".format(request_content_tokens))
+
+
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
 
-        hook_samples: list[EstimateHookSampleModel] = []  # 还是先置空好了，以后用过往存盘下来的优质案例，这里加速并行收益更大
-        prompt = get_prompt_to_recognize_hook(hook_samples, parts, request_param)
-        # LOGGER.info("analyse_hooks prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
+        prompt = get_prompt_to_recognize_hook(parts, request_param)
 
         hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                               request_param.gpt_model)
@@ -217,7 +231,7 @@ def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\test.wav.srt'
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
     clip_results, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
-    LOGGER.info("***********************************")
+    LOGGER.info("*****************最终结果******************")
     LOGGER.info("token_amount: {0}, clip result: {1}".format(token_amount, clip_results))
     return clip_results
 
