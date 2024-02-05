@@ -1,3 +1,4 @@
+import logging
 import re
 
 import tiktoken
@@ -8,8 +9,7 @@ from typing import Literal, TypeVar, Final, Tuple
 from openai import OpenAI
 from pydantic import TypeAdapter
 
-from videosmash.logger import LOGGER
-
+from videosmash.logger import LOGGER, getLogger
 
 def count_string_tokens(string: str, model_name: Literal["gpt-4", "gpt-3.5-turbo"] = "gpt-4") -> int:
     """
@@ -45,7 +45,7 @@ def md_to_text(input: str) -> str:
     return soup.get_text().strip()
 
 
-def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
+def _request_gpt_impl(question: str, trace_logger: logging.Logger, model: str) -> Tuple[str, int]:
     if not model:
         model = _DEFAULT_MODEL_NAME
     completion = _OPEN_AI_CLIENT.chat.completions.create(
@@ -57,11 +57,11 @@ def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
         ]
     )
 
-    LOGGER.info("*" * 50)
-    LOGGER.info("gpt request:\n{0}".format(question))
+    trace_logger.info("*" * 50)
+    trace_logger.info("gpt request:\n{0}".format(question))
     token_count = completion.usage.prompt_tokens + 2 * completion.usage.completion_tokens
-    LOGGER.info("gpt response -- gpt_model: " + model)
-    LOGGER.info("gpt response -- gpt completion:\n{0}".format(completion))
+    trace_logger.info("gpt response -- gpt_model: " + model)
+    trace_logger.info("gpt response -- gpt completion:\n{0}".format(completion))
     text = completion.choices[0].message.content
     assert text is not None
     return md_to_text(text), token_count
@@ -69,9 +69,10 @@ def _request_gpt_impl(question: str, model: str) -> Tuple[str, int]:
 
 def request_gpt(
         question: str,
+        trace_logger: logging.Logger,
         model: str = _DEFAULT_MODEL_NAME
 ) -> Tuple[str, int]:
-    return _request_gpt_impl(question, model)
+    return _request_gpt_impl(question, trace_logger, model)
 
 
 T = TypeVar("T")
@@ -80,10 +81,11 @@ T = TypeVar("T")
 def request_gpt_validated(
         question: str,
         t: type[T],
+        trace_logger: logging.Logger,
         model: str = _DEFAULT_MODEL_NAME) -> Tuple[T, int]:
     ans = None
     try:
-        ans, token_count = request_gpt(question, model)
+        ans, token_count = request_gpt(question, trace_logger, model)
         ta = TypeAdapter(t)
         result: T = ta.validate_json(ans)
     except Exception as e:

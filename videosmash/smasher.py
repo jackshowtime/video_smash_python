@@ -1,3 +1,4 @@
+from logging import Logger
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Iterable, Literal, Tuple, Optional
@@ -49,7 +50,12 @@ class RequestParam(BaseModel):
     gpt_model: Optional[str]  # 一阶段使用gpt模型
     estimate_gpt_model: Optional[str]  # 二阶段使用gpt模型
     language: Optional[str]  # 语言
-    clips: Optional[str]  # 切片方式
+    clips: Optional[str]  # 切片长度  auto, <30s, 30s-60s, 60s-90s, 90s-180s
+    context_size: Optional[int]  # 二阶段上下文扩展长度
+    trace_logger: Optional[Logger]  # 追踪的logger
+
+    class Config:
+        arbitrary_types_allowed = True
 
 
 class EstimateHookSampleModel(EstimateHookResultModel):
@@ -74,12 +80,12 @@ def get_prompt_to_recognize_hook(parts: list[tuple[int, ASRSentence]],
     return template.render(parts=parts)
 
 
-def get_request_content_tookens(parts: list[tuple[int, ASRSentence]]) -> int:
-    '''
+def get_request_content_tookens(lines: list[ASRSentence]) -> int:
+    """
     计算请求内容的大致token数据
-    '''
+    """
     template = SMASH_TPL_ENV.get_template("request_content.jinja2")
-    prompt = template.render(parts=parts)
+    prompt = template.render(lines=enumerate(lines))
     return count_string_tokens(prompt)
 
 
@@ -146,12 +152,27 @@ def _extract_context_of_hook_result(
     return list(zip(range(start_index, end_index), lines[start_index: end_index]))
 
 
+def get_new_prompt_to_estimate(
+        hook: EstimateHookResultModel,
+        lines: list[ASRSentence],
+        request_param: RequestParam
+) -> Tuple[str, int]:
+    hook_lines = list(lines[i] for i in hook.seq)
+    context_lines = []
+    template = SMASH_TPL_ENV.get_template("estimate_context.jinja2")
+    if request_param.estimate_prompt:
+        template = SMASH_TPL_ENV.from_string(request_param.estimate_prompt)
+    return template.render(hook_lines=hook_lines, context_lines=context_lines)
+
+
 def get_prompt_to_estimate_context(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
         request_param: RequestParam,
         token_limit: int = 1024,
 ) -> str:
+    if not token_limit:
+        token_limit = 1024
     hook_lines = list(lines[i] for i in hook_result.seq)
     context_lines = _extract_context_of_hook_result(hook_result=hook_result, lines=lines, token_limit=token_limit)
     template = SMASH_TPL_ENV.get_template("estimate_context.jinja2")
@@ -163,20 +184,51 @@ def get_prompt_to_estimate_context(
 _GLOBAL_THREAD_POOL_EXECUTOR = ThreadPoolExecutor(max_workers=50)
 
 
+def new_analyse_contexts(lines: list[ASRSentence],
+                         hooks: list[EstimateHookResultModel],
+                         request_param: RequestParam
+                         ) -> Tuple[list[EstimateContextResultModel], int]:
+    """
+    对score排名前20的hook-results 重新按序号进行排序
+    start的数据，往后补足指定时间长度的序号，若时间不够，也抛弃掉  最后max_seq记录最大序号+1
+    end的数据，往前补足指定时间长度的序号，若与记录最大序号碰撞，则抛弃掉。  更新  遍历的最大序号为end中的最大序号+1
+    """
+    max_seq = 0
+    tasks = []
+    resort_hooks = hooks[:20].sort(key=lambda x: x.seq[0])
+    for hook in resort_hooks:
+        prompt, max_seq = get_new_prompt_to_estimate(hook, lines, request_param)
+        if prompt:
+            tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
+                                                             request_param.trace_logger, request_param.estimate_gpt_model))
+
+    token_amount = 0
+    ctx_results: list[EstimateContextResultModel] = []
+    for future in as_completed(tasks):
+        ctx_result, token_count = future.result()
+        token_amount = token_amount + token_count
+        ctx_results.append(ctx_result)
+
+    ctx_results.sort(key=lambda x: -x.score)
+    return ctx_results, token_amount
+
+
 def analyse_contexts(
         lines: list[ASRSentence],
         hook_results: list[EstimateHookResultModel],
         request_param: RequestParam
 ) -> Tuple[list[EstimateContextResultModel], int]:
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
+
+    # TODO
+
     tasks = []
     for hook_result in hook_results[:5]:
-        # LOGGER.info("=" * 100)
-        prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
-        # LOGGER.info("prompt length:{0}, content:{1}".format(count_string_tokens(prompt), prompt))
+        prompt = get_prompt_to_estimate_context(hook_result, lines, request_param,
+                                                token_limit=request_param.context_size)
 
         tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
-                                                         request_param.estimate_gpt_model))
+                                                         request_param.trace_logger, request_param.estimate_gpt_model))
 
     ctx_task_results: list[EstimateContextResultModel] = []
     token_amount = 0
@@ -205,21 +257,17 @@ def analyse_contexts(
 
 def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tuple[list[EstimateHookResultModel], int]:
     """分析文本中能够吸引观众的句子"""
-    hook_results: list[EstimateHookResultModel] = []
-    token_amount = 0
 
     # 估算请求内容的token数
-    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=1000000)):
-        request_content_tokens = get_request_content_tookens(parts)
-        LOGGER.info("request_content_tokens estimate: {0}".format(request_content_tokens))
+    request_content_tokens = get_request_content_tookens(lines)
+    request_param.trace_logger.info("request_content_tokens estimate: {0}".format(request_content_tokens))
 
-
+    hook_results: list[EstimateHookResultModel] = []
+    token_amount = 0
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
-
         prompt = get_prompt_to_recognize_hook(parts, request_param)
-
         hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
-                                                              request_param.gpt_model)
+                                                              request_param.trace_logger, request_param.gpt_model)
         token_amount = token_amount + token_count
         hook_results.extend(hook_task_result)
 
@@ -230,17 +278,21 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
 def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\test.wav.srt'
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
-    clip_results, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
+    clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
     LOGGER.info("*****************最终结果******************")
-    LOGGER.info("token_amount: {0}, clip result: {1}".format(token_amount, clip_results))
-    return clip_results
+    LOGGER.info(
+        "token_amount: {0}, clips size: {1}, hooks size: {2}".format(token_amount, len(clips), len(hook_samples)))
+    LOGGER.info("hook_samples: \n{0}".format(hook_samples))
+    LOGGER.info("clis: \n{0}".format(clips))
+    return clips
 
 
 def clips(subtitles: str, request_param: RequestParam) -> Tuple[
     list[ClipSubtitleResult], int, list[EstimateHookResultModel]]:
     asr_lines: list[SSAEvent] = SSAFile.from_string(subtitles)
     clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
-    LOGGER.info("token_amount: {0}".format(token_amount))
+    request_param.trace_logger.info(
+        "token_amount: {0}, clips size: {1}, hooks size: {2}".format(token_amount, len(clips), len(hook_samples)))
     return clips, token_amount, hook_samples
 
 

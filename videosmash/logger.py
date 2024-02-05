@@ -1,5 +1,5 @@
 import logging
-
+import os
 
 LOGGER = logging.getLogger('my_logger')  
 LOGGER.setLevel(logging.INFO)  # 设置日志级别 
@@ -10,5 +10,49 @@ ch.setFormatter(formatter)
 LOGGER.addHandler(ch)
 
 
+def get_req_log_name(request_id: str):
+    return "logs/" + request_id + ".log"
+
+def getLogger(request_id: str) -> logging.Logger:
+    """
+    根据生成
+    """
+
+    os.makedirs("logs", exist_ok=True)
+    file_name = get_req_log_name(request_id)
+    log = logging.getLogger(file_name)
+    log.setLevel(logging.INFO)  # 设置日志级别
+    # 定义handler的输出格式
+    stream_handler = logging.StreamHandler()
+    stream_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    log.addHandler(stream_handler)
+
+    file_handler = logging.FileHandler(file_name)
+    file_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    file_handler.setLevel(logging.INFO)  # 设置日志级别
+    log.addHandler(file_handler)
+    return log
+
+
+def get_logger_content(request_id: str) -> str:
+    file_name = get_req_log_name(request_id)
+    with open(file_name, 'r') as file:
+        # 读取文件内容
+        content = file.read()
+
+    # 销毁logger对象
+    if file_name in logging.getLoggerClass().manager.loggerDict:
+        # 从loggerDict中删除logger
+        del logging.getLoggerClass().manager.loggerDict[file_name]
+
+    return content
+
+
 if __name__ == '__main__':
-    LOGGER.info(111)
+    request_id = "12sqesfs"
+    logger = getLogger(request_id)
+    logger.info("sfwrewrwer")
+    logger.info("sfwrewrwsdfwrwrwer")
+    content = get_logger_content(request_id)
+    print(content)
+

@@ -2,9 +2,10 @@ import openai
 from flask import request
 from flask import Flask
 import json
+import uuid
 
 from videosmash import smasher, jwt_tool
-from videosmash.logger import LOGGER
+from videosmash.logger import LOGGER, get_logger_content, getLogger
 from videosmash.smasher import RequestParam
 
 app = Flask(__name__)
@@ -68,11 +69,15 @@ def clip():
     estimate_template = param_json.get("estimate_prompt")
     gpt_model = param_json.get("gpt_model")
     estimate_gpt_model = param_json.get("estimate_gpt_model")
+    context_size = param_json.get("context_size")
 
+    trace_id = str(uuid.uuid4())
+    trace_logger = getLogger(trace_id)
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
-                                 , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language=language, clips=clips)
+                                 , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language=language,
+                                 clips=clips, context_size=context_size, trace_logger=trace_logger)
 
-    LOGGER.info("request_param: {0}".format(request_param))
+    trace_logger.info("request_param: {0}".format(request_param))
     try:
         clip_list, result['token_amount'], hook_samples = smasher.clips(param_json.get("subtitle"), request_param)
 
@@ -91,6 +96,10 @@ def clip():
         result['code'] = 500
         result['msg'] = 'system exception'
         LOGGER.error(ee)
+
+    trace_logger.handlers.clear()
+    log_content = get_logger_content(trace_id)
+    result['log'] = log_content
     return result
 
 
