@@ -5,7 +5,7 @@ import json
 import uuid
 
 from videosmash import smasher, jwt_tool
-from videosmash.logger import LOGGER, get_logger_content, getLogger
+from videosmash.logger import LOGGER, get_content_and_delete_logger, getLogger
 from videosmash.smasher import RequestParam
 
 app = Flask(__name__)
@@ -98,7 +98,7 @@ def clip():
         LOGGER.error(ee)
 
     trace_logger.handlers.clear()
-    log_content = get_logger_content(trace_id)
+    log_content = get_content_and_delete_logger(trace_id)
     result['log'] = log_content
     return result
 

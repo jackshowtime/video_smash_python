@@ -11,13 +11,12 @@ LOGGER.addHandler(ch)
 
 
 def get_req_log_name(request_id: str):
-    return "logs/" + request_id + ".log"
+    return "logs/" + request_id
 
 def getLogger(request_id: str) -> logging.Logger:
     """
     根据生成
     """
-
     os.makedirs("logs", exist_ok=True)
     file_name = get_req_log_name(request_id)
     log = logging.getLogger(file_name)
@@ -34,7 +33,12 @@ def getLogger(request_id: str) -> logging.Logger:
     return log
 
 
-def get_logger_content(request_id: str) -> str:
+def get_content_and_delete_logger(request_id: str) -> str:
+    """
+    获取日志文件字符
+    清理logger注册信息
+    删除日志文件
+    """
     file_name = get_req_log_name(request_id)
     with open(file_name, 'r') as file:
         # 读取文件内容
@@ -42,8 +46,10 @@ def get_logger_content(request_id: str) -> str:
 
     # 销毁logger对象
     if file_name in logging.getLoggerClass().manager.loggerDict:
-        # 从loggerDict中删除logger
         del logging.getLoggerClass().manager.loggerDict[file_name]
+
+    if os.path.isfile(file_name):
+        os.remove(file_name)
 
     return content
 
@@ -53,6 +59,6 @@ if __name__ == '__main__':
     logger = getLogger(request_id)
     logger.info("sfwrewrwer")
     logger.info("sfwrewrwsdfwrwrwer")
-    content = get_logger_content(request_id)
+    content = get_content_and_delete_logger(request_id)
     print(content)
 

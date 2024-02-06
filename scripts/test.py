@@ -8,7 +8,7 @@ from pysubs2 import SSAFile, SSAEvent
 from pysubs2.time import ms_to_str
 
 from videosmash import smasher
-from videosmash.logger import LOGGER, getLogger, get_logger_content
+from videosmash.logger import LOGGER, getLogger, get_content_and_delete_logger
 from videosmash.smasher import ClipSubtitleResult, RequestParam
 
 thread_pool = ThreadPoolExecutor(max_workers=20)
@@ -30,7 +30,7 @@ if __name__ == '__main__':
 
     smasher.test(request_param)
     trace_logger.handlers.clear()
-    content = get_logger_content(trace_id)
+    content = get_content_and_delete_logger(trace_id)
 
-    print(content)
+    # print(content)
 
