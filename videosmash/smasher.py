@@ -106,7 +106,7 @@ class ShortVideoResult(BaseModel):
 def _extract_context_of_hook_result(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
-        token_limit: int = 1024
+        token_limit: int = 512
 ) -> list[tuple[int, ASRSentence]]:
     token_count = 0
 
@@ -169,10 +169,10 @@ def get_prompt_to_estimate_context(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
         request_param: RequestParam,
-        token_limit: int = 1024,
+        token_limit: int = 512,
 ) -> str:
     if not token_limit:
-        token_limit = 1024
+        token_limit = 512
     hook_lines = list(lines[i] for i in hook_result.seq)
     context_lines = _extract_context_of_hook_result(hook_result=hook_result, lines=lines, token_limit=token_limit)
     template = SMASH_TPL_ENV.get_template("estimate_context.jinja2")
@@ -283,7 +283,7 @@ def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     LOGGER.info(
         "token_amount: {0}, clips size: {1}, hooks size: {2}".format(token_amount, len(clips), len(hook_samples)))
     LOGGER.info("hook_samples: \n{0}".format(hook_samples))
-    LOGGER.info("clis: \n{0}".format(clips))
+    LOGGER.info("clips: \n{0}".format(clips))
     return clips
 
 
