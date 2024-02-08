@@ -6,7 +6,7 @@ Here is a topic:
 
 And Here are some sentences:
 {% for i, line in context_lines -%}
-{{i}}.{{line.start_time//1000}}-{{line.end_time//1000}}:{{line.text}}
+{{i}}. {{line.start_time//1000}}s {{line.end_time//1000}}s {{line.text}}
 {% endfor -%}
 
 your job is to find out a sub-sequence of sentences related to the topic given above, and make sure that the length of each sub-sequence does not exceed 5 sentences. Reply with a valid json containing fields:
