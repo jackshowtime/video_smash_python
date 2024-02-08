@@ -14,11 +14,17 @@ from videosmash.smasher import ClipSubtitleResult, RequestParam
 thread_pool = ThreadPoolExecutor(max_workers=20)
 
 if __name__ == '__main__':
+
+    # print(smasher.count_string_tokens('15. 76000-77000. '))
+
     recognize_template = ""
     estimate_template = ""
     gpt_model = ''
+
     estimate_gpt_model = ''
     gpt_model = ''
+    # estimate_gpt_model = 'gpt-4-0613'
+    # gpt_model = 'gpt-4-0613'
 
     trace_id = str(uuid.uuid4())
     trace_logger = getLogger(trace_id)

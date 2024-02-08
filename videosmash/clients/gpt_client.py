@@ -89,11 +89,11 @@ def request_gpt_validated(
         ta = TypeAdapter(t)
         result: T = ta.validate_json(ans)
     except Exception as e:
-        LOGGER.error("exception begin #########")
-        LOGGER.error("question: {0}".format(question))
-        LOGGER.error("model: {0}".format(model))
-        LOGGER.error("ans: {0}".format(ans))
-        LOGGER.error("exception end #########")
-        LOGGER.error("e: {0}".format(e))
+        trace_logger.error("exception begin #########")
+        trace_logger.error("question: \n{0}".format(question))
+        trace_logger.error("model: {0}".format(model))
+        trace_logger.error("ans: \n{0}".format(ans))
+        trace_logger.error("exception end #########")
+        trace_logger.error("e: \n{0}".format(e))
         raise e
     return result, token_count

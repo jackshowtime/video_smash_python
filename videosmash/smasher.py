@@ -1,17 +1,25 @@
+import dataclasses
 from logging import Logger
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Iterable, Literal, Tuple, Optional
-from typing_extensions import Self
 from jinja2 import Environment, FileSystemLoader
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from videosmash.clients.gpt_client import count_string_tokens, request_gpt_validated
-from videosmash.asr.asr_common import ASRSentence
 from videosmash.logger import LOGGER
 import pysubs2
 from pysubs2 import SSAEvent, SSAFile
 
 SMASH_TPL_ENV = Environment(loader=FileSystemLoader(os.path.join(os.path.dirname(__file__), "templates")))
+
+
+@dataclasses.dataclass
+class ASRSentence:
+    start_time: int
+    """秒"""
+    end_time: int
+    """秒"""
+    text: str
 
 
 def iter_parts_in_token_limit(
@@ -28,6 +36,13 @@ def iter_parts_in_token_limit(
             parts.clear()
         parts.append((i, line))
     yield parts
+
+
+class EstimateContextResultModel(BaseModel):
+    seq: list[int]
+    score: float
+    reason: str
+    title: str
 
 
 class EstimateHookResultModel(BaseModel):
@@ -58,20 +73,6 @@ class RequestParam(BaseModel):
         arbitrary_types_allowed = True
 
 
-class EstimateHookSampleModel(EstimateHookResultModel):
-    lines: list[ASRSentence]
-
-    @classmethod
-    def from_result(cls, result: EstimateHookResultModel, lines: list[ASRSentence]) -> Self:
-        return cls(
-            seq=result.seq,
-            score=result.score,
-            type=result.type,
-            reason=result.reason,
-            lines=list(lines[i] for i in result.seq)
-        )
-
-
 def get_prompt_to_recognize_hook(parts: list[tuple[int, ASRSentence]],
                                  request_param: RequestParam) -> str:
     template = SMASH_TPL_ENV.get_template("recognize_hook.jinja2")
@@ -87,20 +88,6 @@ def get_request_content_tookens(lines: list[ASRSentence]) -> int:
     template = SMASH_TPL_ENV.get_template("request_content.jinja2")
     prompt = template.render(lines=enumerate(lines))
     return count_string_tokens(prompt)
-
-
-class EstimateContextResultModel(BaseModel):
-    seq: list[int]
-    score: float
-    reason: str
-    title: str
-
-
-class ShortVideoResult(BaseModel):
-    ctx_result: EstimateContextResultModel
-    lines: list[ASRSentence]
-    short_video_file_path: str
-    short_video_cmd_ret: int | None
 
 
 def _extract_context_of_hook_result(
@@ -173,7 +160,7 @@ def get_prompt_to_estimate_context(
 ) -> str:
     if not token_limit:
         token_limit = 512
-    hook_lines = list(lines[i] for i in hook_result.seq)
+    hook_lines = list(f"{i}.{lines[i].text}" for i in hook_result.seq)
     context_lines = _extract_context_of_hook_result(hook_result=hook_result, lines=lines, token_limit=token_limit)
     template = SMASH_TPL_ENV.get_template("estimate_context.jinja2")
     if request_param.estimate_prompt:
@@ -235,21 +222,30 @@ def analyse_contexts(
 
     seq_set = set()
     for future in as_completed(tasks):
-        ctx_result, token_count = future.result()
-        # 去除重复，以及不合理的数据
-        first = ctx_result.seq[0]
-        last = ctx_result.seq[-1]
-        if first >= last:
+        try:
+            ctx_result, token_count = future.result()
+            # 去除空的数据
+            if not ctx_result.seq:
+                continue
+
+            # 排序，gpt有时返回序号的不连续
+            ctx_result.seq.sort()
+            # 去除重复，以及不合理的数据
+            first = ctx_result.seq[0]
+            last = ctx_result.seq[-1]
+            if first >= last:
+                continue
+
+            seq_key = "{0}-{1}".format(first, last)
+            if seq_key in seq_set:
+                continue
+
+            seq_set.add(seq_key)
+
+            token_amount = token_amount + token_count
+            ctx_task_results.append(ctx_result)
+        except ValidationError as e:
             continue
-
-        seq_key = "{0}-{1}".format(first, last)
-        if seq_key in seq_set:
-            continue
-
-        seq_set.add(seq_key)
-
-        token_amount = token_amount + token_count
-        ctx_task_results.append(ctx_result)
 
     ctx_task_results.sort(key=lambda x: -x.score)
     return ctx_task_results, token_amount

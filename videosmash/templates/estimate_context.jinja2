@@ -1,19 +1,19 @@
 Here is a topic:
 {% for line in hook_lines -%}
-{{line.text}}
+{{line}}
 {% endfor -%}
 
 
 And Here are some sentences:
 {% for i, line in context_lines -%}
-{{i}}. {{line.text}}
+{{i}}.{{line.start_time//1000}}-{{line.end_time//1000}}:{{line.text}}
 {% endfor -%}
 
 your job is to find out a sub-sequence of sentences related to the topic given above, and make sure that the length of each sub-sequence does not exceed 5 sentences. Reply with a valid json containing fields:
 - "seq", a list of indexes to the relevant sentences.
-    - it would be much better if indexes are continous.
+    - it would be much better if indexes are continuous.
     - DON'T involve any irrelevant sentences
-- "score", range from 0 to 1, indicate attractiveness of the sequences you choose. by 'attactive', i mean:
+- "score", range from 0 to 1, indicate attractiveness of the sequences you choose. by 'attractive', i mean:
     - the sequence you choose, should starts with an attractive hook that grabs the reader at first sight.
     - the body part of the sequence should contain interesting and enough information to explain the topic.
     - your sequence must ends with a conclusion or a detailed explanation of the topic.
