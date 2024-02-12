@@ -11,6 +11,13 @@ from videosmash.smasher import RequestParam
 app = Flask(__name__)
 
 
+@app.route('/status')
+def status():
+    """
+    健康检查使用
+    """
+    return {'code': 200, 'msg': 'success'}
+
 @app.route('/api/gen_token', methods=['POST'])
 def gen_token():
     """

@@ -9,7 +9,7 @@ Hook sentences should be
 
 here are {{parts|length}} lines of text
 {% for i, line in parts -%}
-{{i}}. {{line.text}}
+{{i}}. {{line.start_time//1000}}s {{line.end_time//1000}}s {{line.text}}
 {% endfor -%}
 
 there might be a sub-sequence of lines that could act as a good hook sentence.
