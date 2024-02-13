@@ -1,0 +1,9 @@
+version: '3'
+services:
+  clip:
+    image: clip:v1
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - OPENAI_API_KEY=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
