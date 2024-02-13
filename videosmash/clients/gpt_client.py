@@ -94,6 +94,6 @@ def request_gpt_validated(
         trace_logger.error("model: {0}".format(model))
         trace_logger.error("ans: \n{0}".format(ans))
         trace_logger.error("exception end #########")
-        trace_logger.error("e: \n{0}".format(e))
+        trace_logger.exception(e)
         raise e
     return result, token_count

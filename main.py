@@ -102,7 +102,7 @@ def clip():
     except Exception as ee:
         result['code'] = 500
         result['msg'] = 'system exception'
-        LOGGER.error(ee)
+        LOGGER.exception(ee)
 
     trace_logger.handlers.clear()
     log_content = get_content_and_delete_logger(trace_id)

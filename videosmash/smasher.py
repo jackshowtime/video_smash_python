@@ -245,6 +245,7 @@ def analyse_contexts(
             token_amount = token_amount + token_count
             ctx_task_results.append(ctx_result)
         except ValidationError as e:
+            request_param.trace_logger.exception(e)
             continue
 
     ctx_task_results.sort(key=lambda x: -x.score)

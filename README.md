@@ -11,12 +11,6 @@
     python -m poetry install
     ```
 
-- 运行单元测试
-  - 所有单元测试均可通过，则说明环境配置正确，可以开始试用或者开发了。
-    ```
-    python -m poetry run pytest -s -vv -k tests
-    ```
-
 ## 开发
 代码实现都在`videosmash`目录下
 - `smasher.py`脚本是实现精彩片段节选的功能细节的脚本
@@ -26,3 +20,9 @@
 
 ## 运行
 - docker 方式运行
+  - sudo docker-compose build
+  - sudo docker-compose up -d
+  - docker-compose start
+  - docker-compose stop
+  - docker-compose restart
+  - docker-compose logs
