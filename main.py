@@ -61,7 +61,6 @@ def clip_with_jwt_token():
     return clip()
 
 
-@app.route('/api/clip', methods=['POST'])
 def clip():
     """
     clip接口，未来会去掉，只保留带校验的接口
