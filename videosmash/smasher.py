@@ -210,7 +210,7 @@ def analyse_contexts(
     # TODO
 
     tasks = []
-    for hook_result in hook_results[:5]:
+    for hook_result in hook_results[:10]:
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param,
                                                 token_limit=request_param.context_size)
 
@@ -236,6 +236,9 @@ def analyse_contexts(
             if first >= last:
                 continue
 
+            if last >= len(lines):
+                continue
+
             seq_key = "{0}-{1}".format(first, last)
             if seq_key in seq_set:
                 continue
@@ -244,7 +247,7 @@ def analyse_contexts(
 
             token_amount = token_amount + token_count
             ctx_task_results.append(ctx_result)
-        except ValidationError as e:
+        except Exception as e:
             request_param.trace_logger.exception(e)
             continue
 
@@ -263,8 +266,14 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
     token_amount = 0
     for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
         prompt = get_prompt_to_recognize_hook(parts, request_param)
-        hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
+        # 做一次异常重试
+        try:
+            hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                               request_param.trace_logger, request_param.gpt_model)
+        except Exception as e:
+            hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
+                                                                  request_param.trace_logger, request_param.gpt_model)
+
         token_amount = token_amount + token_count
         hook_results.extend(hook_task_result)
 
@@ -290,6 +299,8 @@ def clips(subtitles: str, request_param: RequestParam) -> Tuple[
     clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
     request_param.trace_logger.info(
         "token_amount: {0}, clips size: {1}, hooks size: {2}".format(token_amount, len(clips), len(hook_samples)))
+    request_param.trace_logger.info("hook_samples: \n{0}".format(hook_samples))
+    request_param.trace_logger.info("clips: \n{0}".format(clips))
     return clips, token_amount, hook_samples
 
 
