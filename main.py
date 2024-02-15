@@ -6,6 +6,7 @@ import uuid
 
 from videosmash import smasher, jwt_tool
 from videosmash.logger import LOGGER, get_content_and_delete_logger, getLogger
+from videosmash.orm import UserHistory
 from videosmash.smasher import RequestParam
 
 app = Flask(__name__)
@@ -17,6 +18,7 @@ def status():
     健康检查使用
     """
     return {'code': 200, 'msg': 'success'}
+
 
 @app.route('/api/gen_token', methods=['POST'])
 def gen_token():
@@ -58,10 +60,10 @@ def clip_with_jwt_token():
     email = jwt_tool.decode_email(jwt_token)
     if not email:
         return {'code': 403, 'msg': 'user forbidden'}
-    return clip()
+    return clip(jwt_token)
 
 
-def clip():
+def clip(token: str):
     """
     clip接口，未来会去掉，只保留带校验的接口
     """
@@ -69,6 +71,7 @@ def clip():
     param_json = request.json
     language = param_json.get("language")
     clips = param_json.get("clips")
+    subtitle = param_json.get("subtitle")
 
     # 测试用的提示词
     recognize_template = param_json.get("recognize_prompt")
@@ -77,15 +80,18 @@ def clip():
     estimate_gpt_model = param_json.get("estimate_gpt_model")
     context_size = param_json.get("context_size")
 
-    trace_id = str(uuid.uuid4())
+    trace_id = str(uuid.uuid4()).replace('-', '')
     trace_logger = getLogger(trace_id)
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
                                  , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language=language,
                                  clips=clips, context_size=context_size, trace_logger=trace_logger)
-
+    # 记录用户使用情况
+    user_history: UserHistory = UserHistory(code=token, content=subtitle)
     trace_logger.info("request_param: {0}".format(request_param))
     try:
-        clip_list, result['token_amount'], hook_samples = smasher.clips(param_json.get("subtitle"), request_param)
+        clip_list, token_amount, hook_samples = smasher.clips(subtitle, request_param)
+        result['token_amount'] = token_amount
+        user_history.token_count = token_amount
 
         result['hook'] = []
         for hook in hook_samples:
@@ -95,6 +101,9 @@ def clip():
         result['data'] = []
         for clip in clip_list:
             result['data'].append(clip.__dict__)
+
+        user_history.response = json.dumps(result['data'])
+
     except openai.BadRequestError as e:
         result['code'] = e.status_code
         result['msg'] = e.message
@@ -103,6 +112,7 @@ def clip():
         result['msg'] = 'system exception'
         LOGGER.exception(ee)
 
+    user_history.save()
     trace_logger.handlers.clear()
     log_content = get_content_and_delete_logger(trace_id)
     result['log'] = log_content

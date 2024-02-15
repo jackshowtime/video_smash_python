@@ -1,15 +1,13 @@
 # VideoSmash 长视频节选工具
 ---
 
-## 介绍
-- 目前版本功能为：输入 bilibili视频链接 或 本地视频路径，从中剪出精彩的视频片段
-
 ## 运行前依赖
 - 准备基于`pyenv` + `poetry`的Python开发环境，详见[Python开发环境](./doc/PythonDevEnv.md)
   - 如果已配置并熟悉`pyenv`和`poetry`，可在工程目录下直接运行以下命令以配置环境并安装依赖
     ```
     python -m poetry install
     ```
+  - 添加包依赖时，也应当使用poetry来管理，例如 python -m poetry add openai
 
 ## 开发
 代码实现都在`videosmash`目录下
