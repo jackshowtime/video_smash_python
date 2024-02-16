@@ -139,19 +139,6 @@ def _extract_context_of_hook_result(
     return list(zip(range(start_index, end_index), lines[start_index: end_index]))
 
 
-def get_new_prompt_to_estimate(
-        hook: EstimateHookResultModel,
-        lines: list[ASRSentence],
-        request_param: RequestParam
-) -> Tuple[str, int]:
-    hook_lines = list(lines[i] for i in hook.seq)
-    context_lines = []
-    template = SMASH_TPL_ENV.get_template("estimate_context.jinja2")
-    if request_param.estimate_prompt:
-        template = SMASH_TPL_ENV.from_string(request_param.estimate_prompt)
-    return template.render(hook_lines=hook_lines, context_lines=context_lines)
-
-
 def get_prompt_to_estimate_context(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
@@ -171,33 +158,45 @@ def get_prompt_to_estimate_context(
 _GLOBAL_THREAD_POOL_EXECUTOR = ThreadPoolExecutor(max_workers=50)
 
 
-def new_analyse_contexts(lines: list[ASRSentence],
-                         hooks: list[EstimateHookResultModel],
-                         request_param: RequestParam
-                         ) -> Tuple[list[EstimateContextResultModel], int]:
-    """
-    对score排名前20的hook-results 重新按序号进行排序
-    start的数据，往后补足指定时间长度的序号，若时间不够，也抛弃掉  最后max_seq记录最大序号+1
-    end的数据，往前补足指定时间长度的序号，若与记录最大序号碰撞，则抛弃掉。  更新  遍历的最大序号为end中的最大序号+1
-    """
-    max_seq = 0
-    tasks = []
-    resort_hooks = hooks[:20].sort(key=lambda x: x.seq[0])
-    for hook in resort_hooks:
-        prompt, max_seq = get_new_prompt_to_estimate(hook, lines, request_param)
-        if prompt:
-            tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
-                                                             request_param.trace_logger, request_param.estimate_gpt_model))
+# 切片长度  auto, <30s, 30s-60s, 60s-90s, 90s-180s
 
-    token_amount = 0
-    ctx_results: list[EstimateContextResultModel] = []
-    for future in as_completed(tasks):
-        ctx_result, token_count = future.result()
-        token_amount = token_amount + token_count
-        ctx_results.append(ctx_result)
+def validate_clip(clip_type: str, lines: list[ASRSentence], clip: EstimateContextResultModel) -> bool:
+    """
+    修复clip的长度。 如处理成功，则返回true, 否则返回false
+    如果clip过长，则截取目标长度，即修改clip数据，并返回true
+    如果clip时长不在指定的区间，直接返回false
+    """
+    clip_dict = {
+        'auto': [5, 180],
+        '<30': [5, 30],
+        '30s-60s': [30, 60],
+        '60s-90s': [60, 90],
+        '90s-180s': [90, 180]
+    }
 
-    ctx_results.sort(key=lambda x: -x.score)
-    return ctx_results, token_amount
+    target_duration = clip_dict.get(clip_type, clip_dict.get('auto'))
+
+    first = clip.seq[0]
+    last = clip.seq[-1]
+    start_time = lines[first].start_time // 1000
+    end_time = lines[last].end_time // 1000
+
+    duration = end_time - start_time
+    # 过滤掉时长过短的数据
+    if duration < target_duration[0]:
+        return False
+    elif duration <= target_duration[1]:
+        return True
+
+    # 超长的，截取到指定的区间内
+    while duration > target_duration[1]:
+        last = last - 1
+        end_time = lines[last].end_time // 1000
+        duration = end_time - start_time
+    LOGGER.info("clip_short")
+    clip.seq = [first, last]
+
+    return True
 
 
 def analyse_contexts(
@@ -206,53 +205,53 @@ def analyse_contexts(
         request_param: RequestParam
 ) -> Tuple[list[EstimateContextResultModel], int]:
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
-
-    # TODO
-
     tasks = []
     for hook_result in hook_results[:10]:
+        # 有时候llm给出的sep超出了行数，需要特殊处理下
+        if max(hook_result.seq) >= len(lines) or min(hook_result.seq) < 0:
+            continue
+
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param,
                                                 token_limit=request_param.context_size)
 
         tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
                                                          request_param.trace_logger, request_param.estimate_gpt_model))
 
-    ctx_task_results: list[EstimateContextResultModel] = []
+    clip_results: list[EstimateContextResultModel] = []
     token_amount = 0
 
-    seq_set = set()
     for future in as_completed(tasks):
         try:
-            ctx_result, token_count = future.result()
+            clip_result, token_count = future.result()
+            token_amount = token_amount + token_count
             # 去除空的数据
-            if not ctx_result.seq:
+            if not clip_result.seq:
                 continue
 
             # 排序，gpt有时返回序号的不连续
-            ctx_result.seq.sort()
-            # 去除重复，以及不合理的数据
-            first = ctx_result.seq[0]
-            last = ctx_result.seq[-1]
-            if first >= last:
+            clip_result.seq.sort()
+            # 去除不合理的数据, 去除越界的数据
+            first = clip_result.seq[0]
+            last = clip_result.seq[-1]
+            if first >= last or last >= len(lines):
                 continue
 
+            #
             if last >= len(lines):
                 continue
 
-            seq_key = "{0}-{1}".format(first, last)
-            if seq_key in seq_set:
+            # 过滤时长不满足要求的数据, 缩短至指定时长
+            if not validate_clip(request_param.clips, lines, clip_result):
+                request_param.trace_logger.info('过滤: {0}'.format(clip_result))
                 continue
 
-            seq_set.add(seq_key)
-
-            token_amount = token_amount + token_count
-            ctx_task_results.append(ctx_result)
+            clip_results.append(clip_result)
         except Exception as e:
             request_param.trace_logger.exception(e)
             continue
 
-    ctx_task_results.sort(key=lambda x: -x.score)
-    return ctx_task_results, token_amount
+    clip_results.sort(key=lambda x: -x.score)
+    return clip_results, token_amount
 
 
 def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tuple[list[EstimateHookResultModel], int]:
@@ -269,7 +268,7 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
         # 做一次异常重试
         try:
             hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
-                                                              request_param.trace_logger, request_param.gpt_model)
+                                                                  request_param.trace_logger, request_param.gpt_model)
         except Exception as e:
             hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                                   request_param.trace_logger, request_param.gpt_model)

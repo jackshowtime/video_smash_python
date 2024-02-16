@@ -33,7 +33,7 @@ def _create_openai_client() -> OpenAI:
 
 
 _OPEN_AI_CLIENT: Final = _create_openai_client()
-_DEFAULT_MODEL_NAME = "gpt-3.5-turbo-16k"
+_DEFAULT_MODEL_NAME = "gpt-3.5-turbo-0125"
 
 
 def md_to_text(input: str) -> str:

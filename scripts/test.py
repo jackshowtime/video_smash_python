@@ -24,15 +24,15 @@ if __name__ == '__main__':
     estimate_gpt_model = ''
     gpt_model = ''
     # estimate_gpt_model = 'gpt-4-0613'
-    # gpt_model = 'gpt-4-0613'
+    # gpt_model = 'gpt-3.5-turbo-0125'
 
     trace_id = str(uuid.uuid4())
     trace_logger = getLogger(trace_id)
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
-                                 , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language='', clips='',
+                                 , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language='', clips='60s-90s',
                                  context_size=512, trace_logger=trace_logger)
 
-    # LOGGER.info("request_param:{0}".format(request_param))
+    LOGGER.info("request_param:{0}".format(request_param))
 
     smasher.test(request_param)
     trace_logger.handlers.clear()
