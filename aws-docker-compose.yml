@@ -1,6 +1,7 @@
 version: '3'
 services:
   clip-log:
+    restart: always
     image: cliplog:v1
     build: .
     ports:

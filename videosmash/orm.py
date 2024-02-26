@@ -1,10 +1,12 @@
 from datetime import datetime
 
-from peewee import Model, CharField, IntegerField, MySQLDatabase, DateTimeField, TextField
+from peewee import Model, CharField, IntegerField, DateTimeField, TextField
 
-# 连接到MySQL数据库
-db = MySQLDatabase('clip', user='admin', password='8ooH4yOIocYnXTZ2yaMN',
-                   host='database-1.cduuqqkqmy5y.us-west-1.rds.amazonaws.com', port=3306)
+from playhouse.pool import PooledMySQLDatabase
+
+db = PooledMySQLDatabase('clip', user='admin', password='8ooH4yOIocYnXTZ2yaMN',
+                         host='database-1.cduuqqkqmy5y.us-west-1.rds.amazonaws.com', port=3306, max_connections=10,
+                         stale_timeout=300)
 
 
 # 定义模型类
@@ -65,7 +67,6 @@ def check_user_valid(code: str) -> str:
     if user_order.expire_time < datetime.now():
         return 'user already expired'
 
-
     # TODO 其他限制，如token消耗数、设备数等
 
     return None
@@ -75,7 +76,6 @@ if __name__ == '__main__':
     userOrder = UserOrder(code='bcd', email='yusheng@163.com', status=1, year_limit=100000, month_limit=100000,
                           expire_time='2025/12/31 23:59:59')
     userOrder.save()
-
 
     query = UserOrder.select().where(UserOrder.code == 'bcd')
     for order in query:
