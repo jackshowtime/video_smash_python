@@ -4,12 +4,13 @@ Here is a topic:
 {% endfor -%}
 
 
-And Here are some sentences:
+And here are some sentences:
 {% for i, line in context_lines -%}
-{{i}}. {{line.start_time//1000}}s {{line.end_time//1000}}s {{line.text}}
+{{i}} {{line.start_time//1000}}s {{line.end_time//1000}}s {{line.text}}
 {% endfor -%}
+Among them, each line starts with the format "index start_time end_time", and the start_time and end_time are in seconds.
 
-your job is to find out a sub-sequence of sentences related to the topic given above. Reply with a valid json containing fields:
+your job is to find out a part of sentences related to the topic given above, and make sure that the length of this part does not exceed 90 seconds. Reply with a valid json containing fields:
 - "seq", a list of indexes to the relevant sentences.
     - it would be much better if indexes are continuous.
     - DON'T involve any irrelevant sentences
