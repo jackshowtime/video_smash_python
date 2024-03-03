@@ -15,6 +15,7 @@ from pysubs2 import SSAEvent, SSAFile
 SMASH_TPL_ENV = Environment(loader=FileSystemLoader(os.path.join(os.path.dirname(__file__), "templates")))
 SMASH_TPL_ENV.globals.update(ms_to_str=ms_to_str)
 
+
 @dataclasses.dataclass
 class ASRSentence:
     start_time: int
@@ -265,7 +266,7 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
 
     hook_results: list[EstimateHookResultModel] = []
     token_amount = 0
-    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
+    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=7168)):
         prompt = get_prompt_to_recognize_hook(parts, request_param)
         # 做一次异常重试
         try:
@@ -286,23 +287,7 @@ def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
     asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\test.wav.srt'
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
     clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
-    LOGGER.info("*****************最终结果******************")
-    LOGGER.info(
-        "token_amount: {0}, clips size: {1}, hooks size: {2}".format(token_amount, len(clips), len(hook_samples)))
-    LOGGER.info("hook_samples: \n{0}".format(hook_samples))
-    LOGGER.info("clips: \n{0}".format(clips))
     return clips
-
-
-def clips(subtitles: str, request_param: RequestParam) -> Tuple[
-    list[ClipSubtitleResult], int, list[EstimateHookResultModel]]:
-    asr_lines: list[SSAEvent] = SSAFile.from_string(subtitles)
-    clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
-    request_param.trace_logger.info(
-        "token_amount: {0}, clips size: {1}, hooks size: {2}".format(token_amount, len(clips), len(hook_samples)))
-    request_param.trace_logger.info("hook_samples: \n{0}".format(hook_samples))
-    request_param.trace_logger.info("clips: \n{0}".format(clips))
-    return clips, token_amount, hook_samples
 
 
 def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam) -> Tuple[
@@ -322,5 +307,11 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
         clip = ClipSubtitleResult(title=ctx.title, viral_reason=ctx.reason, viral_score=ctx.score * 10,
                                   start_time=start_time, end_time=end_title)
         clip_results.append(clip)
+
+    request_param.trace_logger.info(
+        "token_amount: {0}, clips size: {1}, hooks size: {2}".format(token_amount_hooks + token_amount_analyse,
+                                                                     len(clip_results), len(hook_samples)))
+    request_param.trace_logger.info("hook_samples: \n{0}".format(hook_samples))
+    request_param.trace_logger.info("clips: \n{0}".format(clip_results))
 
     return clip_results, token_amount_hooks + token_amount_analyse, hook_samples

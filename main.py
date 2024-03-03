@@ -4,7 +4,10 @@ from flask import Flask
 import json
 import uuid
 
+from pysubs2 import SSAEvent, SSAFile
+
 from videosmash import smasher
+from videosmash.clients.gpt_client import count_string_tokens
 from videosmash.logger import LOGGER, get_content_and_delete_logger, getLogger
 from videosmash.orm import UserHistory, db, get_user_info, check_user_valid
 from videosmash.smasher import RequestParam
@@ -64,6 +67,11 @@ def clip(token: str):
     clips = param_json.get("clips")
     subtitle = param_json.get("subtitle")
 
+    count_tokens = count_string_tokens(subtitle)
+    # 10w token输入，时长在1小时左右
+    if count_tokens > 10000:
+        return {'code': 403, 'msg': 'Token count limit within 10,000.'}
+
     # 测试用的提示词
     recognize_template = param_json.get("recognize_prompt")
     estimate_template = param_json.get("estimate_prompt")
@@ -80,7 +88,13 @@ def clip(token: str):
     user_history: UserHistory = UserHistory(code=token, content=subtitle)
     trace_logger.info("request_param: {0}".format(request_param))
     try:
-        clip_list, token_amount, hook_samples = smasher.clips(subtitle, request_param)
+        asr_lines: list[SSAEvent] = SSAFile.from_string(subtitle)
+
+        # 时长记录，用于计算时长和token数的对应关系
+        duration = (asr_lines[-1].end - asr_lines[0].start)//1000
+        user_history.duration = duration
+
+        clip_list, token_amount, hook_samples = smasher.clips_from_asr_event(asr_lines, request_param)
         result['token_amount'] = token_amount
         user_history.token_count = token_amount
 

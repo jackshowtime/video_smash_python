@@ -4,20 +4,20 @@ import re
 import tiktoken
 import markdown
 from bs4 import BeautifulSoup
-from typing import Literal, TypeVar, Final, Tuple
+from typing import TypeVar, Final, Tuple
 
 from openai import OpenAI
 from pydantic import TypeAdapter
 
 from videosmash.logger import LOGGER, getLogger
 
-def count_string_tokens(string: str, model_name: Literal["gpt-4", "gpt-3.5-turbo"] = "gpt-4") -> int:
+
+def count_string_tokens(string: str) -> int:
     """
     Returns the number of tokens in a text string.
 
     Args:
         string (str): The text string.
-        model_name (str): The name of the encoding to use. (e.g., "gpt-3.5-turbo")
 
     Returns:
         int: The number of tokens in the text string.

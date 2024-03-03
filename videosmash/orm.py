@@ -33,6 +33,7 @@ class UserHistory(Model):
     code = CharField()
     url = CharField()
     token_count = IntegerField()
+    duration = IntegerField()
     content = TextField()
     response = TextField()
     create_time = DateTimeField()
