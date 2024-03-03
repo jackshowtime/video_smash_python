@@ -5,13 +5,15 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Iterable, Literal, Tuple, Optional
 from jinja2 import Environment, FileSystemLoader
 from pydantic import BaseModel, ValidationError
+from pysubs2.time import ms_to_str
+
 from videosmash.clients.gpt_client import count_string_tokens, request_gpt_validated
 from videosmash.logger import LOGGER
 import pysubs2
 from pysubs2 import SSAEvent, SSAFile
 
 SMASH_TPL_ENV = Environment(loader=FileSystemLoader(os.path.join(os.path.dirname(__file__), "templates")))
-
+SMASH_TPL_ENV.globals.update(ms_to_str=ms_to_str)
 
 @dataclasses.dataclass
 class ASRSentence:
@@ -167,7 +169,7 @@ def validate_clip(clip_type: str, lines: list[ASRSentence], clip: EstimateContex
     如果clip时长不在指定的区间，直接返回false
     """
     clip_dict = {
-        'auto': [5, 180],
+        'auto': [5, 90],
         '<30': [5, 30],
         '30s-60s': [30, 60],
         '60s-90s': [60, 90],

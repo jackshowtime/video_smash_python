@@ -4,9 +4,9 @@ from flask import Flask
 import json
 import uuid
 
-from videosmash import smasher, jwt_tool
+from videosmash import smasher
 from videosmash.logger import LOGGER, get_content_and_delete_logger, getLogger
-from videosmash.orm import UserHistory, db
+from videosmash.orm import UserHistory, db, get_user_info, check_user_valid
 from videosmash.smasher import RequestParam
 
 app = Flask(__name__)
@@ -20,52 +20,43 @@ def status():
     return {'code': 200, 'msg': 'success'}
 
 
-@app.route('/api/gen_token', methods=['POST'])
-def gen_token():
-    """
-    用于管理员生成token，分发给其他人试用
-    """
-    jwt_token = request.headers.get("token")
-    is_admin = jwt_tool.is_admin(jwt_token)
-    if not is_admin:
-        return {'code': 403, 'msg': 'user forbidden'}
-
-    email = request.json.get('email')
-    token = ''
-    if email:
-        token = jwt_tool.gen_token(email)
-
-    return {'code': 200, 'msg': 'success', 'token': token}
-
-
 @app.route('/api/user_info', methods=['POST'])
 def user_info():
     """
-     获取用户的邮箱地址
+     获取用户的信息：包括用户邮箱、套餐限制、已使用的量等
     """
-    jwt_token = request.headers.get("token")
-    email = jwt_tool.decode_email(jwt_token)
-    if not email:
+    token = request.headers.get("token")
+    user_info = get_user_info(token)
+    if not user_info:
         return {'code': 403, 'msg': 'user forbidden'}
 
-    return {'code': 200, 'msg': 'success', 'email': email}
+    info = {
+        'year_limit': user_info.year_limit,
+        'year_used_token_count': user_info.year_used_token_count,
+        'month_limit': user_info.month_limit,
+        'month_used_token_count': user_info.month_used_token_count,
+        'expire_time': user_info.expire_time.strftime("%Y-%m-%d %H:%M:%S")
+
+    }
+    return {'code': 200, 'msg': 'success', 'email': user_info.email, 'info': info}
 
 
 @app.route('/api/clip_verify', methods=['POST'])
-def clip_with_jwt_token():
+def clip_with_token():
     """
-    带token的clip接口，权限不足时返回403
+    带token的clip接口，用户不存在，或者配额使用完，提示相应的内容
     """
-    jwt_token = request.headers.get("token")
-    email = jwt_tool.decode_email(jwt_token)
-    if not email:
-        return {'code': 403, 'msg': 'user forbidden'}
-    return clip(jwt_token)
+    token = request.headers.get("token")
+    valid_result = check_user_valid(token)
+    if valid_result:
+        return {'code': 403, 'msg': valid_result}
+
+    return clip(token)
 
 
 def clip(token: str):
     """
-    clip接口，未来会去掉，只保留带校验的接口
+    clip接口
     """
     result = {'code': 200, 'msg': 'success'}
     param_json = request.json

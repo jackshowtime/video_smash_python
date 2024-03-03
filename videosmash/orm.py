@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from peewee import Model, CharField, IntegerField, DateTimeField, TextField
+from peewee import Model, CharField, IntegerField, DateTimeField, TextField, BigIntegerField, fn
 
 from playhouse.pool import PooledMySQLDatabase
 
@@ -20,6 +20,8 @@ class UserOrder(Model):
     device_limit = IntegerField()
     create_time = DateTimeField()
     update_time = DateTimeField()
+    month_used_token_count = 0
+    year_used_token_count = 0
 
     class Meta:
         database = db
@@ -55,28 +57,77 @@ class UserDevice(Model):
         primary_key = False
 
 
+def get_user_info(code: str) -> UserOrder:
+    """
+    获取用户的信息以及当前token等限额使用量
+    """
+    user_order: UserOrder = UserOrder.get_or_none((UserOrder.code == code) & (UserOrder.status == 1))
+    if user_order:
+        month_used_token_count, year_used_token_count = get_use_token_count(code)
+        user_order.month_used_token_count = month_used_token_count
+        user_order.year_used_token_count = year_used_token_count
+
+    return user_order
+
+
+def get_use_token_count(code: str) -> tuple[int, int]:
+    """
+    计算用户最近一个月和年的token使用总数
+    """
+    # 获取当前时间
+    current_time = datetime.now()
+
+    # 计算一个月前的时间
+    one_month_ago = current_time - timedelta(days=30)
+
+    # 计算一年前的时间
+    one_year_ago = current_time - timedelta(days=365)
+
+    # 查询并计算总和
+    month_used_token_count = UserHistory.select(fn.SUM(UserHistory.token_count)).where(
+        (UserHistory.code == code) & (UserHistory.create_time >= one_month_ago)).scalar()
+
+    if not month_used_token_count:
+        month_used_token_count = 0
+
+    year_used_token_count = UserHistory.select(fn.SUM(UserHistory.token_count)).where(
+        (UserHistory.code == code) & (UserHistory.create_time >= one_year_ago)).scalar()
+
+    if not year_used_token_count:
+        year_used_token_count = 0
+
+    # 输出结果
+    return int(month_used_token_count), int(year_used_token_count)
+
+
 def check_user_valid(code: str) -> str:
     """
     检查用户的有效性
     通过返回None， 其他情况返回相应的字符串说明
     """
-    user_order: UserOrder = UserOrder.get_or_none((UserOrder.code == code) & (UserOrder.status == 1))
+    user_order: UserOrder = get_user_info(code)
+    db.close()
     if not user_order:
         return 'user does not exist'
 
     if user_order.expire_time < datetime.now():
         return 'user already expired'
 
-    # TODO 其他限制，如token消耗数、设备数等
+    if user_order.month_used_token_count > user_order.month_limit:
+        return 'used token sum exceed month limit!'
+
+    if user_order.year_used_token_count > user_order.year_limit:
+        return 'used token sum exceed year limit!'
 
     return None
 
 
 if __name__ == '__main__':
-    userOrder = UserOrder(code='bcd', email='yusheng@163.com', status=1, year_limit=100000, month_limit=100000,
+
+    userOrder = UserOrder(code='bcde', email='yusheng@163.com', status=1, year_limit=100000, month_limit=100000,
                           expire_time='2025/12/31 23:59:59')
     userOrder.save()
 
-    query = UserOrder.select().where(UserOrder.code == 'bcd')
-    for order in query:
-        print(order.code)
+    code = 'bcd'
+
+    print(check_user_valid(code))

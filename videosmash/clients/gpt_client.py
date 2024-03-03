@@ -49,6 +49,7 @@ def _request_gpt_impl(question: str, trace_logger: logging.Logger, model: str) -
     if not model:
         model = _DEFAULT_MODEL_NAME
     completion = _OPEN_AI_CLIENT.chat.completions.create(
+        temperature=0,
         model=model,
         # response_format={"type": "json_object"},
         messages=[

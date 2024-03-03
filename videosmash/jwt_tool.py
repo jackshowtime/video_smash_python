@@ -1,3 +1,5 @@
+import uuid
+
 import jwt
 
 from videosmash.logger import LOGGER
@@ -36,7 +38,9 @@ def decode_email(token: str) -> str:
 
 
 if __name__ == '__main__':
-    token = gen_token("yusheng.lv@163.com")
-    print(token)
-    email = decode_email(token)
+    # token = gen_token("yusheng.lv@163.com")
+    # print(token)
+    email = decode_email('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InpoYW5ncnVveGlAemFwY2xpcC5jb20ifQ.dcjAvsTT5Oy3UrpZA-aAQaBEc0XV6dXF9E3sD-NiCIg')
     print(email)
+
+    print(str(uuid.uuid4()))

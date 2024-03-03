@@ -7,10 +7,12 @@ Hook sentences should be
 - straightforward, normal people without any professional training should understand such content in seconds.
 - clear, not too much words.
 
-here are {{parts|length}} lines of text
+here are {{parts|length}} lines of text with triple quotes:
+"""
 {% for i, line in parts -%}
-{{i}}. {{line.start_time//1000}}s {{line.end_time//1000}}s {{line.text}}
+{{i}}. {{line.text}}
 {% endfor -%}
+"""
 
 there might be a sub-sequence of lines that could act as a good hook sentence.
 please estimate the lines, tell me the sequence of lines, and score (0 to 1) about how good can those lines be used as a hook sentence.
