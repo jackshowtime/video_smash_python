@@ -69,8 +69,8 @@ def clip(token: str):
 
     count_tokens = count_string_tokens(subtitle)
     # 10w token输入，时长在1小时左右
-    if count_tokens > 10000:
-        return {'code': 403, 'msg': 'Token count limit within 10,000.'}
+    if count_tokens > 100000:
+        return {'code': 403, 'msg': 'Token count limit within 10,0000.'}
 
     # 测试用的提示词
     recognize_template = param_json.get("recognize_prompt")
