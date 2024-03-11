@@ -30,14 +30,16 @@ class UserOrder(Model):
 
 
 class UserHistory(Model):
-    code = CharField()
-    url = CharField()
-    token_count = IntegerField()
-    duration = IntegerField()
-    content = TextField()
-    response = TextField()
-    create_time = DateTimeField()
-    update_time = DateTimeField()
+    code = CharField()  # 请求使用的token
+    url = CharField()  # 内容来源
+    token_count = IntegerField()  # 耗费的token数
+    request_token_count = IntegerField()  # 请求内容token数
+    duration = IntegerField()  # 字幕对应的时长，单位s
+    content = TextField()  # 请求的字幕内容
+    response = TextField()  # 响应内容，json格式
+    create_time = DateTimeField()  # 记录创建时间
+    update_time = DateTimeField()  # 记录更新时间
+    response_time = IntegerField()  # 处理时长，单位s
 
     class Meta:
         database = db

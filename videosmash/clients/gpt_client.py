@@ -59,11 +59,11 @@ def _request_gpt_impl(question: str, trace_logger: logging.Logger, model: str) -
     )
 
     trace_logger.info("*" * 50)
+    trace_logger.info(f"gpt response -- gpt_model: {model}")
     trace_logger.info("gpt request:\n{0}".format(question))
-    token_count = completion.usage.prompt_tokens + 2 * completion.usage.completion_tokens
-    trace_logger.info("gpt response -- gpt_model: " + model)
-    trace_logger.info("gpt response -- gpt completion:\n{0}".format(completion))
+    trace_logger.info(f"gpt response -- gpt completion:\n{completion}")
     text = completion.choices[0].message.content
+    token_count = completion.usage.prompt_tokens + 3 * completion.usage.completion_tokens
     assert text is not None
     return md_to_text(text), token_count
 
@@ -91,9 +91,9 @@ def request_gpt_validated(
         result: T = ta.validate_json(ans)
     except Exception as e:
         trace_logger.error("exception begin #########")
-        trace_logger.error("question: \n{0}".format(question))
-        trace_logger.error("model: {0}".format(model))
-        trace_logger.error("ans: \n{0}".format(ans))
+        trace_logger.error(f"model: {model}")
+        trace_logger.error(f"question: \n{question}")
+        trace_logger.error(f"ans: \n{ans}")
         trace_logger.error("exception end #########")
         trace_logger.exception(e)
         raise e

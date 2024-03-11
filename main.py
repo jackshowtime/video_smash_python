@@ -1,3 +1,5 @@
+import time
+
 import openai
 from flask import request
 from flask import Flask
@@ -7,10 +9,9 @@ import uuid
 from pysubs2 import SSAEvent, SSAFile
 
 from videosmash import smasher
-from videosmash.clients.gpt_client import count_string_tokens
 from videosmash.logger import LOGGER, get_content_and_delete_logger, getLogger
 from videosmash.orm import UserHistory, db, get_user_info, check_user_valid
-from videosmash.smasher import RequestParam
+from videosmash.smasher import RequestParam, get_request_content_tokens
 
 app = Flask(__name__)
 
@@ -66,36 +67,41 @@ def clip(token: str):
     language = param_json.get("language")
     clips = param_json.get("clips")
     subtitle = param_json.get("subtitle")
-
-    count_tokens = count_string_tokens(subtitle)
-    # 10w token输入，时长在1小时左右
-    if count_tokens > 100000:
-        return {'code': 403, 'msg': 'Token count limit within 10,0000.'}
+    url = param_json.get("url")
 
     # 测试用的提示词
     recognize_template = param_json.get("recognize_prompt")
     estimate_template = param_json.get("estimate_prompt")
     gpt_model = param_json.get("gpt_model")
     estimate_gpt_model = param_json.get("estimate_gpt_model")
-    context_size = param_json.get("context_size")
 
     trace_id = str(uuid.uuid4()).replace('-', '')
     trace_logger = getLogger(trace_id)
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
                                  , gpt_model=gpt_model, estimate_gpt_model=estimate_gpt_model, language=language,
-                                 clips=clips, context_size=context_size, trace_logger=trace_logger)
+                                 clips=clips, trace_logger=trace_logger)
+    trace_logger.info(f"request_param: {request_param}")
     # 记录用户使用情况
-    user_history: UserHistory = UserHistory(code=token, content=subtitle)
-    trace_logger.info("request_param: {0}".format(request_param))
+    user_history: UserHistory = UserHistory(code=token, content=subtitle, url=url)
+    # 记录开始时间
+    start_time = time.time()
     try:
         asr_lines: list[SSAEvent] = SSAFile.from_string(subtitle)
 
+        # 用户输入的字幕token数记录与长度校验，避免一次传入太多内容，消耗过多token
+        request_token_count = get_request_content_tokens(asr_lines)
+        user_history.request_token_count = request_token_count
+        # 5w token输入，时长在半小时左右
+        if request_token_count > 50000:
+            return {'code': 403, 'msg': 'token count limit within 50000.'}
+
         # 时长记录，用于计算时长和token数的对应关系
-        duration = (asr_lines[-1].end - asr_lines[0].start)//1000
+        duration = (asr_lines[-1].end - asr_lines[0].start) // 1000
         user_history.duration = duration
 
         clip_list, token_amount, hook_samples = smasher.clips_from_asr_event(asr_lines, request_param)
         result['token_amount'] = token_amount
+        # 消耗的token数
         user_history.token_count = token_amount
 
         result['hook'] = []
@@ -117,11 +123,19 @@ def clip(token: str):
         result['msg'] = 'system exception'
         LOGGER.exception(ee)
 
+    # 记录结束时间
+    end_time = time.time()
+    user_history.response_time = int(end_time - start_time)
+
     user_history.save()
+
+    # 销毁日志处理器
     trace_logger.handlers.clear()
     log_content = get_content_and_delete_logger(trace_id)
+
     result['log'] = log_content
     return result
+
 
 #
 # # This hook ensures that a connection is opened to handle any queries
