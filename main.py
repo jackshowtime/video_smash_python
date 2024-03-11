@@ -68,6 +68,8 @@ def clip(token: str):
     clips = param_json.get("clips")
     subtitle = param_json.get("subtitle")
     url = param_json.get("url")
+    if not url:
+        url = ""
 
     # 测试用的提示词
     recognize_template = param_json.get("recognize_prompt")
