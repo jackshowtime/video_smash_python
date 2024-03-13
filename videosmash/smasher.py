@@ -4,7 +4,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Iterable, Literal, Tuple, Optional
 from jinja2 import Environment, FileSystemLoader
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 from pysubs2.time import ms_to_str
 
 from videosmash.clients.gpt_client import count_string_tokens, request_gpt_validated
@@ -50,6 +50,8 @@ class EstimateContextResultModel(BaseModel):
 
 class EstimateHookResultModel(BaseModel):
     seq: list[int]
+    start_index: Optional[int] = 0  # 修正后的下界
+    end_index: Optional[int] = 0  # 修正后的上界
     score: float
     type: Literal["start", "end"]
 
@@ -68,7 +70,7 @@ class RequestParam(BaseModel):
     gpt_model: Optional[str]  # 一阶段使用gpt模型
     estimate_gpt_model: Optional[str]  # 二阶段使用gpt模型
     language: Optional[str]  # 语言
-    clips: Optional[str]  # 切片长度  auto, <30s, 30s-60s, 60s-90s, 90s-180s
+    clips: Optional[str]  # 切片长度  Auto, <30s, 30s-60s, 60s-90s, 90s-180s
     trace_logger: Optional[Logger]  # 追踪的logger
 
     class Config:
@@ -92,13 +94,14 @@ def get_request_content_tokens(lines: list[ASRSentence]) -> int:
     return count_string_tokens(prompt)
 
 
-def _extract_context_within_time(
+def expand_index_within_time(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
-        clip_type: Optional[str]  # 切片长度  auto, <30s, 30s-60s, 60s-90s, 90s-180s
-) -> list[tuple[int, ASRSentence]]:
+        clip_type: Optional[str]
+):
     """
-    提取指定时间长度的内容
+    切片长度  Auto, <30s, 30s-60s, 60s-90s, 90s-180s
+    计算给定hook的上下界下标
     """
     # 先计算hook语句的时长
     start_index = hook_result.seq[0]
@@ -131,7 +134,8 @@ def _extract_context_within_time(
         line = lines[end_index]
         after_context_time += (line.end_time - line.start_time)
 
-    return list(zip(range(start_index, end_index), lines[start_index: end_index]))
+    hook_result.start_index = start_index
+    hook_result.end_index = end_index
 
 
 def get_prompt_to_estimate_context(
@@ -140,7 +144,11 @@ def get_prompt_to_estimate_context(
         request_param: RequestParam,
 ) -> str:
     hook_lines = list(f"{i}.{lines[i].text}" for i in hook_result.seq)
-    context_lines = _extract_context_within_time(hook_result=hook_result, lines=lines, clip_type=request_param.clips)
+
+    start_index = hook_result.start_index
+    end_index = hook_result.end_index
+    context_lines = list(zip(range(start_index, end_index), lines[start_index: end_index]))
+
     template = SMASH_TPL_ENV.get_template("estimate_context.jinja2")
     if request_param.estimate_prompt:
         template = SMASH_TPL_ENV.from_string(request_param.estimate_prompt)
@@ -155,14 +163,14 @@ def get_target_duration(clip_type: str) -> tuple[int, int]:
     获取切片目标时长, 切片长度  auto, <30s, 30s-60s, 60s-90s, 90s-180s
     """
     clip_dict = {
-        'auto': [10, 90],
+        'Auto': [10, 90],
         '<30': [10, 30],
         '30s-60s': [30, 60],
         '60s-90s': [60, 90],
         '90s-180s': [90, 180]
     }
 
-    target_duration = clip_dict.get(clip_type, clip_dict.get('auto'))
+    target_duration = clip_dict.get(clip_type, clip_dict.get('Auto'))
     return target_duration
 
 
@@ -235,7 +243,7 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
 
     hook_results: list[EstimateHookResultModel] = []
     token_amount = 0
-    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=12000)):
+    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
         prompt = get_prompt_to_recognize_hook(parts, request_param)
         # 做一次异常重试
         try:
@@ -255,10 +263,36 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
 
             hook_result.seq.sort()
             if hook_result.seq[-1] < len(lines) and hook_result.seq[0] >= 0:
+                # 扩充上下文
+                expand_index_within_time(hook_result, lines, request_param.clips)
                 hook_results.append(hook_result)
 
-    hook_results.sort(key=lambda x: -x.score)  # 按分数降序排
-    return hook_results, token_amount
+    # 处理重叠
+    hook_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
+    no_overlap_hook_results = _process_overlap(hook_results)
+    no_overlap_hook_results.sort(key=lambda x: -x.score)  # 按分数降序排
+    return no_overlap_hook_results, token_amount
+
+
+def _process_overlap(hook_results: list[EstimateHookResultModel]) -> list[EstimateHookResultModel]:
+    """
+    去除重合度较高的内容。过滤掉重合度 >70%的。 因为长度已经对齐了，直接看交叉的部分占自身的比例就可以了
+    """
+    no_overlap_hook_results: list[EstimateHookResultModel] = []
+    for hook_result in hook_results:
+        has_overlap = False
+        for no_overlap_hook in no_overlap_hook_results:
+            begin = max(hook_result.start_index, no_overlap_hook.start_index)
+            end = min(hook_result.end_index, no_overlap_hook.end_index)
+            overlap_len = end - begin
+            hook_result_len = hook_result.end_index - hook_result.start_index
+            if hook_result_len > 0 and overlap_len / hook_result_len > 0.7:
+                has_overlap = True
+                break
+
+        if not has_overlap:
+            no_overlap_hook_results.append(hook_result)
+    return no_overlap_hook_results
 
 
 def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
@@ -281,9 +315,9 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
     clip_results: list[ClipSubtitleResult] = []
     for ctx in context_results:
         start_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[0]].start, True)
-        end_title = pysubs2.time.ms_to_str(asr_lines[ctx.seq[-1]].end, True)
+        end_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[-1]].end, True)
         clip = ClipSubtitleResult(title=ctx.title, viral_reason=ctx.reason, viral_score=ctx.score * 10,
-                                  start_time=start_time, end_time=end_title)
+                                  start_time=start_time, end_time=end_time)
         clip_results.append(clip)
 
     request_param.trace_logger.info(

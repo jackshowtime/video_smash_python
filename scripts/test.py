@@ -9,11 +9,18 @@ from pysubs2.time import ms_to_str
 
 from videosmash import smasher
 from videosmash.logger import LOGGER, getLogger, get_content_and_delete_logger
-from videosmash.smasher import ClipSubtitleResult, RequestParam
+from videosmash.smasher import ClipSubtitleResult, RequestParam, EstimateHookResultModel, _process_overlap
 
 thread_pool = ThreadPoolExecutor(max_workers=20)
 
 if __name__ == '__main__':
+    # hook_results: list[EstimateHookResultModel] = []
+    # hook_results.append(EstimateHookResultModel(start_index=10, end_index=20, seq=[], score=1, type='start'))
+    # hook_results.append(EstimateHookResultModel(start_index=5, end_index=14, seq=[], score=1, type='start'))
+    # hook_results.append(EstimateHookResultModel(start_index=1, end_index=12, seq=[], score=1, type='start'))
+    # hook_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按分数降序排
+    #
+    # print(_process_overlap(hook_results))
 
     # print(smasher.count_string_tokens('15. 76000-77000. '))
 
@@ -22,8 +29,8 @@ if __name__ == '__main__':
     gpt_model = ''
 
     estimate_gpt_model = ''
-    estimate_gpt_model = 'gpt-4-turbo-preview'
-    gpt_model = 'gpt-4-turbo-preview'
+    estimate_gpt_model = 'gpt-3.5-turbo-0125'
+    gpt_model = 'gpt-3.5-turbo-0125'
     # estimate_gpt_model = 'gpt-4-0125-preview'
     # gpt_model = 'gpt-3.5-turbo-0125'
 
