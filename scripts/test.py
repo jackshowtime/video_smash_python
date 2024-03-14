@@ -14,15 +14,14 @@ from videosmash.smasher import ClipSubtitleResult, RequestParam, EstimateHookRes
 thread_pool = ThreadPoolExecutor(max_workers=20)
 
 if __name__ == '__main__':
-    # hook_results: list[EstimateHookResultModel] = []
-    # hook_results.append(EstimateHookResultModel(start_index=10, end_index=20, seq=[], score=1, type='start'))
-    # hook_results.append(EstimateHookResultModel(start_index=5, end_index=14, seq=[], score=1, type='start'))
-    # hook_results.append(EstimateHookResultModel(start_index=1, end_index=12, seq=[], score=1, type='start'))
+    # hook_results = [EstimateHookResultModel(seq=[13, 14], start_index=10, end_index=28, score=0.75, type='start'),
+    #     EstimateHookResultModel(seq=[30, 31], start_index=23, end_index=34, score=0.6, type='end'),
+    #     EstimateHookResultModel(seq=[25, 26], start_index=22, end_index=44, score=0.55, type='start')]
+    #
     # hook_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按分数降序排
     #
     # print(_process_overlap(hook_results))
 
-    # print(smasher.count_string_tokens('15. 76000-77000. '))
 
     recognize_template = ""
     estimate_template = ""

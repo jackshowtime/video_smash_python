@@ -41,17 +41,19 @@ def iter_parts_in_token_limit(
     yield parts
 
 
-class EstimateContextResultModel(BaseModel):
+class EstimateResultModel(BaseModel):
     seq: list[int]  # 内容的序号列表
+    start_index: Optional[int] = 0  # 修正后的下界
+    end_index: Optional[int] = 0  # 修正后的上界
+
+
+class EstimateContextResultModel(EstimateResultModel):
     score: float  # 得分
     reason: str  # 得分理由
     title: str  # 标题
 
 
-class EstimateHookResultModel(BaseModel):
-    seq: list[int]
-    start_index: Optional[int] = 0  # 修正后的下界
-    end_index: Optional[int] = 0  # 修正后的上界
+class EstimateHookResultModel(EstimateResultModel):
     score: float
     type: Literal["start", "end"]
 
@@ -229,12 +231,16 @@ def analyse_contexts(
                 request_param.trace_logger.info(f'过滤: {clip_result}')
                 continue
 
+            clip_result.start_index = first
+            clip_result.end_index = last
             clip_results.append(clip_result)
         except Exception as e:
             request_param.trace_logger.exception(e)
-            continue
 
+    clip_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
+    clip_results = _process_overlap(clip_results)
     clip_results.sort(key=lambda x: -x.score)
+
     return clip_results, token_amount
 
 
@@ -274,11 +280,11 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
     return no_overlap_hook_results, token_amount
 
 
-def _process_overlap(hook_results: list[EstimateHookResultModel]) -> list[EstimateHookResultModel]:
+def _process_overlap(hook_results: list[EstimateResultModel]) -> list[EstimateResultModel]:
     """
     去除重合度较高的内容。过滤掉重合度 >70%的。 因为长度已经对齐了，直接看交叉的部分占自身的比例就可以了
     """
-    no_overlap_hook_results: list[EstimateHookResultModel] = []
+    no_overlap_hook_results: list[EstimateResultModel] = []
     for hook_result in hook_results:
         has_overlap = False
         for no_overlap_hook in no_overlap_hook_results:
