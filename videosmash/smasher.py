@@ -165,11 +165,11 @@ def get_target_duration(clip_type: str) -> tuple[int, int]:
     获取切片目标时长, 切片长度  auto, <30s, 30s-60s, 60s-90s, 90s-180s
     """
     clip_dict = {
-        'Auto': [10, 90],
-        '<30': [10, 30],
+        'Auto': [10, 60],
+        '<30s': [10, 30],
         '30s-60s': [30, 60],
         '60s-90s': [60, 90],
-        '90s-180s': [90, 180]
+        '90s-3min': [90, 180]
     }
 
     target_duration = clip_dict.get(clip_type, clip_dict.get('Auto'))
@@ -223,6 +223,9 @@ def analyse_contexts(
             # 去除不合理的数据, 去除越界的数据
             first = clip_result.seq[0]
             last = clip_result.seq[-1]
+
+            clip_result.start_index = first
+            clip_result.end_index = last
             if first < 0 or last >= len(lines):
                 continue
 
@@ -231,8 +234,6 @@ def analyse_contexts(
                 request_param.trace_logger.info(f'过滤: {clip_result}')
                 continue
 
-            clip_result.start_index = first
-            clip_result.end_index = last
             clip_results.append(clip_result)
         except Exception as e:
             request_param.trace_logger.exception(e)
@@ -249,7 +250,7 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
 
     hook_results: list[EstimateHookResultModel] = []
     token_amount = 0
-    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=3072)):
+    for i, parts in enumerate(iter_parts_in_token_limit(lines, token_limit=8144)):
         prompt = get_prompt_to_recognize_hook(parts, request_param)
         # 做一次异常重试
         try:

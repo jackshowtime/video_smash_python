@@ -22,7 +22,6 @@ if __name__ == '__main__':
     #
     # print(_process_overlap(hook_results))
 
-
     recognize_template = ""
     estimate_template = ""
     gpt_model = ''
@@ -31,7 +30,7 @@ if __name__ == '__main__':
     estimate_gpt_model = 'gpt-3.5-turbo-0125'
     gpt_model = 'gpt-3.5-turbo-0125'
     # estimate_gpt_model = 'gpt-4-0125-preview'
-    # gpt_model = 'gpt-3.5-turbo-0125'
+    gpt_model = 'gpt-4-0125-preview'
 
     # 一阶段使用更好的模型，找出更多的hook
     if not gpt_model:

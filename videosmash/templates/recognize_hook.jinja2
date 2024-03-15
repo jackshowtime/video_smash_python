@@ -10,7 +10,7 @@ Hook sentences should be
 here are {{parts|length}} lines of text with triple quotes:
 """
 {% for i, line in parts -%}
-{{i}}. {{line.text}}
+{{i}} {{line.text}}
 {% endfor -%}
 """
 

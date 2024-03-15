@@ -5,14 +5,13 @@ Here is some topic content with triple quotes:
 {% endfor -%}
 """
 
-And here are SRT format subtitles with triple dashes:
+here are {{context_lines|length}} lines of text with triple dashes:
 ---
 {% for i, line in context_lines -%}
 {{i}} {{line.text}}
 {% endfor -%}
 ---
-
-your job is to find out a part of subtitles related to the topic given above as long as possible. Reply with a valid json containing fields:
+your job is to find out a part of sentences related to the topic given above as long as possible. Reply with a valid json containing fields:
 - "seq", a list of indexes to the relevant sentences.
     - it would be much better if indexes are continuous.
     - DON'T involve any irrelevant sentences
