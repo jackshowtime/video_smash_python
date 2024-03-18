@@ -111,16 +111,16 @@ def expand_index_within_time(
     duration = lines[end_index].end_time - lines[start_index].start_time
 
     # 目标时长扩大1.2倍，后面对结果就不做截断了
-    target_duration = get_target_duration(clip_type)[1] * 1000 * 1.2
+    target_duration = get_target_duration(clip_type)[1] * 1000
     diff_time = target_duration - duration
 
     # 然后按比例计算上下文容许的token数
     if hook_result.type == "start":
-        max_before_context_time = diff_time * 0.2
-        max_after_context_time = diff_time * 0.8
+        max_before_context_time = target_duration * 0.2
+        max_after_context_time = target_duration * 1.2 - diff_time
     else:
-        max_before_context_time = diff_time * 0.8
-        max_after_context_time = diff_time * 0.2
+        max_before_context_time = target_duration * 1.2 - diff_time
+        max_after_context_time = target_duration * 0.2
 
     # 向前按量扩充上文
     before_context_time = 0
@@ -239,7 +239,7 @@ def analyse_contexts(
             request_param.trace_logger.exception(e)
 
     clip_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
-    clip_results = _process_overlap(clip_results)
+    clip_results = _process_overlap(clip_results, request_param)
     clip_results.sort(key=lambda x: -x.score)
 
     return clip_results, token_amount
@@ -276,12 +276,12 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
 
     # 处理重叠
     hook_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
-    no_overlap_hook_results = _process_overlap(hook_results)
+    no_overlap_hook_results = _process_overlap(hook_results, request_param)
     no_overlap_hook_results.sort(key=lambda x: -x.score)  # 按分数降序排
     return no_overlap_hook_results, token_amount
 
 
-def _process_overlap(hook_results: list[EstimateResultModel]) -> list[EstimateResultModel]:
+def _process_overlap(hook_results: list[EstimateResultModel], request_param: RequestParam = None) -> list[EstimateResultModel]:
     """
     去除重合度较高的内容。过滤掉重合度 >70%的。 因为长度已经对齐了，直接看交叉的部分占自身的比例就可以了
     """
@@ -295,6 +295,8 @@ def _process_overlap(hook_results: list[EstimateResultModel]) -> list[EstimateRe
             hook_result_len = hook_result.end_index - hook_result.start_index
             if hook_result_len > 0 and overlap_len / hook_result_len > 0.7:
                 has_overlap = True
+                if request_param:
+                    request_param.trace_logger.info(f"重合度过滤: {hook_result}")
                 break
 
         if not has_overlap:
