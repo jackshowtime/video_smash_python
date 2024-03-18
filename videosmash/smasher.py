@@ -231,7 +231,7 @@ def analyse_contexts(
 
             # 过滤时长不满足要求的数据, 缩短至指定时长
             if not validate_clip(request_param.clips, lines, clip_result):
-                request_param.trace_logger.info(f'过滤: {clip_result}')
+                request_param.trace_logger.info(f'时间长度小于时长下限70%时过滤: {clip_result}')
                 continue
 
             clip_results.append(clip_result)
