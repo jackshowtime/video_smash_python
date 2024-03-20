@@ -36,12 +36,15 @@ def user_info():
     if not user_info:
         return {'code': 403, 'msg': 'user forbidden'}
 
+    expire_time = None
+    if user_info.expire_time:
+        expire_time = int(user_info.expire_time.timestamp() * 1000)
     info = {
         'year_limit': user_info.year_limit,
         'year_used_token_count': user_info.year_used_token_count,
         'month_limit': user_info.month_limit,
         'month_used_token_count': user_info.month_used_token_count,
-        'expire_time': user_info.expire_time.strftime("%Y-%m-%d %H:%M:%S")
+        'expire_time': expire_time
 
     }
     return {'code': 200, 'msg': 'success', 'email': user_info.email, 'info': info}
