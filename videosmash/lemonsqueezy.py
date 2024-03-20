@@ -16,6 +16,7 @@ from strenum import StrEnum
 from werkzeug.datastructures import Headers
 
 from videosmash.logger import LOGGER
+from videosmash.orm import UserOrder
 
 # For checking whether the requests are sent from Lemon Squeezy.
 # https://docs.lemonsqueezy.com/help/webhooks#signing-requests
@@ -54,6 +55,7 @@ class Event(StrEnum):
 def check_signing_secret(headers: Headers, body: bytes, secret: str = ''):
     signature = headers.get(key='X-Signature', default='', type=str)
     if not signature:
+        LOGGER.info(f'"X-Signature" not exists')
         abort(400, f'"X-Signature" not exists')
 
     secret = secret.strip()
@@ -62,6 +64,7 @@ def check_signing_secret(headers: Headers, body: bytes, secret: str = ''):
 
     digest = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(digest, signature):
+        LOGGER.info(f'invalid "X-Signature", signature={signature}')
         abort(400, f'invalid "X-Signature", signature={signature}')
 
 
@@ -69,19 +72,42 @@ def check_signing_secret(headers: Headers, body: bytes, secret: str = ''):
 def parse_event(headers: Headers) -> Event:
     event = headers.get(key='X-Event-Name', default='', type=str)
     if not event:
+        LOGGER.info('"X-Event-Name" not exists')
         abort(400, '"X-Event-Name" not exists')
 
     try:
         return Event[event.upper()]
     except Exception:
+        LOGGER.info(f'invalid "X-Event-Name", event={event}')
         abort(400, f'invalid "X-Event-Name", event={event}')
+
+
+def insert_license(body: dict):
+    attrs = body['data']['attributes']
+    key = attrs['key']
+    user_email = attrs['user_email']
+    product_id = attrs['product_id']
+    expire_at = attrs['expires_at']
+    status = 0 if attrs['disabled'] else 1
+    test_mode = 1 if attrs['test_mode'] else 0
+
+    userOrder = UserOrder(code=key, email=user_email, product_id=product_id, status=status, year_limit=100000,
+                          month_limit=100000,
+                          expire_time=expire_at, test_mode=test_mode)
+
+    # 存在就更新，不存在就插入
+    user_order_from_db: UserOrder = UserOrder.get_or_none((UserOrder.code == key))
+    if user_order_from_db:
+        userOrder.save()
+    else:
+        userOrder.save(force_insert=True)
 
 
 # https://docs.lemonsqueezy.com/help/webhooks#webhook-requests
 def dispatch_event(event: Event, body: dict):
     if str(event).startswith('license_'):
-        # insert_license(body)
-        print(f"license回调， body：{body}")
+        insert_license(body)
+        LOGGER.info(f"license回调， body：{body}")
     else:
         abort(400, f'unsupported event, event={str(event)}')
 
@@ -175,7 +201,5 @@ def convert_datetime_to_isoformat_with_z(dt: Union[datetime, str]) -> str:
     return dt.isoformat().replace('+00:00', 'Z')
 
 
-
 if __name__ == '__main__':
     pass
-

@@ -11,7 +11,8 @@ db = PooledMySQLDatabase('clip', user='admin', password='8ooH4yOIocYnXTZ2yaMN',
 
 # 定义模型类
 class UserOrder(Model):
-    code = CharField()
+    code = CharField(primary_key=True)
+    product_id = IntegerField()
     email = CharField()
     expire_time = DateTimeField()
     status = IntegerField()
@@ -20,13 +21,13 @@ class UserOrder(Model):
     device_limit = IntegerField()
     create_time = DateTimeField()
     update_time = DateTimeField()
+    test_mode = IntegerField()
     month_used_token_count = 0
     year_used_token_count = 0
 
     class Meta:
         database = db
         table_name = 'user_order'
-        primary_key = False
 
 
 class UserHistory(Model):
@@ -127,10 +128,13 @@ def check_user_valid(code: str) -> str:
 
 if __name__ == '__main__':
 
-    userOrder = UserOrder(code='bcde', email='yusheng@163.com', status=1, year_limit=100000, month_limit=100000,
+    userOrder = UserOrder(code='eersdddds', email='yusheng@163.com', status=1, year_limit=10, month_limit=100000,
                           expire_time='2025/12/31 23:59:59')
-    userOrder.save()
+    user_order_from_db: UserOrder = UserOrder.get_or_none((UserOrder.code == userOrder.code))
+    if user_order_from_db:
+        userOrder.save()
+    else:
+        userOrder.save(force_insert=True)
 
-    code = 'bcd'
 
-    print(check_user_valid(code))
+    print(check_user_valid(userOrder.code))

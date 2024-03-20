@@ -154,6 +154,8 @@ def lemonsqueezy_webhooks_debug():
     body: dict = request.get_json() or {}
     LOGGER.info(f'/api/debug/webhooks/lemonsqueezy, body={json.dumps(body)}')
 
+    LOGGER.info(f'/api/debug/webhooks/lemonsqueezy, X-Event-Name={request.headers.get("X-Event-Name")}, X-Signature={request.headers.get("X-Signature")}')
+
     data = request.get_data()  # raw body.
     check_signing_secret(request.headers, data)
 
@@ -162,6 +164,7 @@ def lemonsqueezy_webhooks_debug():
     convert_at_to_datetime_in_json(body)
     dispatch_event(event, body)
 
+    LOGGER.info("执行成功")
     return {}  # 200.
 
 
