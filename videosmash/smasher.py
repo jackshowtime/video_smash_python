@@ -112,14 +112,13 @@ def expand_index_within_time(
 
     # 目标时长扩大1.2倍，后面对结果就不做截断了
     target_duration = get_target_duration(clip_type)[1] * 1000
-    diff_time = target_duration - duration
 
     # 然后按比例计算上下文容许的token数
     if hook_result.type == "start":
         max_before_context_time = target_duration * 0.2
-        max_after_context_time = target_duration * 1.2 - diff_time
+        max_after_context_time = target_duration * 1.2 - duration
     else:
-        max_before_context_time = target_duration * 1.2 - diff_time
+        max_before_context_time = target_duration * 1.2 - duration
         max_after_context_time = target_duration * 0.2
 
     # 向前按量扩充上文
