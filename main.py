@@ -82,6 +82,8 @@ def clip(token: str):
     gpt_model = param_json.get("gpt_model")
     estimate_gpt_model = param_json.get("estimate_gpt_model")
 
+    is_debug_model = recognize_template or estimate_template or gpt_model or estimate_gpt_model
+
     trace_id = str(uuid.uuid4()).replace('-', '')
     trace_logger = getLogger(trace_id)
     request_param = RequestParam(recognize_prompt=recognize_template, estimate_prompt=estimate_template
@@ -111,10 +113,11 @@ def clip(token: str):
         # 消耗的token数
         user_history.token_count = token_amount
 
-        result['hook'] = []
-        for hook in hook_samples:
-            result['hook'].append(hook.__dict__)
-        result['hooks'] = json.dumps(result['hook'])
+        if is_debug_model:
+            result['hook'] = []
+            for hook in hook_samples:
+                result['hook'].append(hook.__dict__)
+            result['hooks'] = json.dumps(result['hook'])
 
         result['data'] = []
         for clip in clip_list:
@@ -141,7 +144,7 @@ def clip(token: str):
     log_content = get_content_and_delete_logger(trace_id)
 
     # 只要有一个参数传进来，即算进入debug模式
-    if recognize_template or estimate_template or gpt_model or estimate_gpt_model:
+    if is_debug_model:
         result['log'] = log_content
 
     return result
