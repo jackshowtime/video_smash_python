@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta
 
-from peewee import Model, CharField, IntegerField, DateTimeField, TextField, BigIntegerField, fn
+from peewee import Model, CharField, IntegerField, DateTimeField, TextField, fn
 
 from playhouse.pool import PooledMySQLDatabase
 
 db = PooledMySQLDatabase('clip', user='admin', password='8ooH4yOIocYnXTZ2yaMN',
-                         host='database-1.cduuqqkqmy5y.us-west-1.rds.amazonaws.com', port=3306, max_connections=10,
+                         host='database-1.cduuqqkqmy5y.us-west-1.rds.amazonaws.com', port=3306, max_connections=20,
                          stale_timeout=300)
 
 
@@ -41,6 +41,7 @@ class UserHistory(Model):
     create_time = DateTimeField()  # 记录创建时间
     update_time = DateTimeField()  # 记录更新时间
     response_time = IntegerField()  # 处理时长，单位s
+    trace_id = CharField()  # trace_id
 
     class Meta:
         database = db
@@ -135,6 +136,5 @@ if __name__ == '__main__':
         userOrder.save()
     else:
         userOrder.save(force_insert=True)
-
 
     print(check_user_valid(userOrder.code))

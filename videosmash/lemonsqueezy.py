@@ -109,6 +109,7 @@ def dispatch_event(event: Event, body: dict):
         insert_license(body)
         LOGGER.info(f"license回调， body：{body}")
     else:
+        LOGGER.info(f'unsupported event, event={str(event)}')
         abort(400, f'unsupported event, event={str(event)}')
 
 
