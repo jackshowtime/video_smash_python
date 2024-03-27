@@ -45,6 +45,7 @@ class EstimateResultModel(BaseModel):
     seq: list[int]  # 内容的序号列表
     start_index: Optional[int] = 0  # 修正后的下界
     end_index: Optional[int] = 0  # 修正后的上界
+    duration_satisfy: Optional[bool] = True  # 时长是否满足要求
 
 
 class EstimateContextResultModel(EstimateResultModel):
@@ -64,6 +65,7 @@ class ClipSubtitleResult(BaseModel):
     end_time: str  # 结束时间
     viral_reason: str  # 得分理由
     viral_score: float  # 流行度得分
+    duration_satisfy: Optional[bool] = True  # 时长是否满足要求
 
 
 class RequestParam(BaseModel):
@@ -175,7 +177,7 @@ def get_target_duration(clip_type: str) -> tuple[int, int]:
     return target_duration
 
 
-def validate_clip(clip_type: str, lines: list[ASRSentence], clip: EstimateContextResultModel) -> bool:
+def validate_clip(clip_type: str, lines: list[ASRSentence], clip: EstimateContextResultModel):
     """
     过滤时间短的clip
     """
@@ -187,11 +189,9 @@ def validate_clip(clip_type: str, lines: list[ASRSentence], clip: EstimateContex
     end_time = lines[last].end_time // 1000
 
     duration = end_time - start_time
-    # 过滤掉时长过短的数据
+    # 时长过短的数据打个标
     if duration < target_duration[0] * 0.7:
-        return False
-
-    return True
+        clip.duration_satisfy = False
 
 
 def analyse_contexts(
@@ -201,7 +201,7 @@ def analyse_contexts(
 ) -> Tuple[list[EstimateContextResultModel], int]:
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
     tasks = []
-    for hook_result in hook_results[:10]:
+    for hook_result in hook_results[:20]:
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
 
         tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
@@ -228,16 +228,18 @@ def analyse_contexts(
             if first < 0 or last >= len(lines):
                 continue
 
-            # 过滤时长不满足要求的数据, 缩短至指定时长
-            if not validate_clip(request_param.clips, lines, clip_result):
-                request_param.trace_logger.info(f'时间长度小于时长下限70%时过滤: {clip_result}')
-                continue
+            # 过滤时长不满足要求的打个标
+            validate_clip(request_param.clips, lines, clip_result)
+            # # 过滤时长不满足要求的数据
+            # if not validate_clip(request_param.clips, lines, clip_result):
+            #     request_param.trace_logger.info(f'时间长度小于时长下限70%时过滤: {clip_result}')
+            #     continue
 
             clip_results.append(clip_result)
         except Exception as e:
             request_param.trace_logger.exception(e)
 
-    clip_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
+    # clip_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
     clip_results = _process_overlap(clip_results, request_param)
     clip_results.sort(key=lambda x: -x.score)
 
@@ -280,22 +282,27 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
     return no_overlap_hook_results, token_amount
 
 
-def _process_overlap(hook_results: list[EstimateResultModel], request_param: RequestParam = None) -> list[EstimateResultModel]:
+def _process_overlap(hook_results: list[EstimateResultModel], request_param: RequestParam = None) -> list[
+    EstimateResultModel]:
     """
-    去除重合度较高的内容。过滤掉重合度 >70%的。 因为长度已经对齐了，直接看交叉的部分占自身的比例就可以了
+    去除重合度较高的内容。过滤掉重合度 >80%的。 重合的部分占两者的比例都大于这个值才过滤，
     """
     no_overlap_hook_results: list[EstimateResultModel] = []
     for hook_result in hook_results:
         has_overlap = False
         for no_overlap_hook in no_overlap_hook_results:
+            # 计算重合的部分长度
             begin = max(hook_result.start_index, no_overlap_hook.start_index)
             end = min(hook_result.end_index, no_overlap_hook.end_index)
             overlap_len = end - begin
+            # 计算比较内容的长度
+            no_overlap_hook_len = no_overlap_hook.end_index - no_overlap_hook.start_index
             hook_result_len = hook_result.end_index - hook_result.start_index
-            if hook_result_len > 0 and overlap_len / hook_result_len > 0.7:
+            # 判断重合度
+            if hook_result_len > 0 and overlap_len / hook_result_len > 0.8 and overlap_len / no_overlap_hook_len > 0.8:
                 has_overlap = True
                 if request_param:
-                    request_param.trace_logger.info(f"重合度过滤: {hook_result}")
+                    request_param.trace_logger.info(f"重合度过滤: {hook_result}, {no_overlap_hook}")
                 break
 
         if not has_overlap:
@@ -325,7 +332,7 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
         start_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[0]].start, True)
         end_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[-1]].end, True)
         clip = ClipSubtitleResult(title=ctx.title, viral_reason=ctx.reason, viral_score=ctx.score * 10,
-                                  start_time=start_time, end_time=end_time)
+                                  start_time=start_time, end_time=end_time,duration_satisfy=ctx.duration_satisfy)
         clip_results.append(clip)
 
     request_param.trace_logger.info(
