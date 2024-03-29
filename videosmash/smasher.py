@@ -190,7 +190,7 @@ def validate_clip(clip_type: str, lines: list[ASRSentence], clip: EstimateContex
 
     duration = end_time - start_time
     # 时长过短的数据打个标
-    if duration < target_duration[0] * 0.7:
+    if duration < target_duration[0] * 0.8:
         clip.duration_satisfy = False
 
 
@@ -241,7 +241,9 @@ def analyse_contexts(
 
     # clip_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
     clip_results = _process_overlap(clip_results, request_param)
-    clip_results.sort(key=lambda x: -x.score)
+    # clip_results.sort(key=lambda x: -x.score)
+    # 满足时长条件的放在前面，并按评分倒序排
+    clip_results.sort(key=lambda x: (-x.duration_satisfy, -x.score))
 
     return clip_results, token_amount
 
@@ -332,7 +334,7 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
         start_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[0]].start, True)
         end_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[-1]].end, True)
         clip = ClipSubtitleResult(title=ctx.title, viral_reason=ctx.reason, viral_score=ctx.score * 10,
-                                  start_time=start_time, end_time=end_time,duration_satisfy=ctx.duration_satisfy)
+                                  start_time=start_time, end_time=end_time, duration_satisfy=ctx.duration_satisfy)
         clip_results.append(clip)
 
     request_param.trace_logger.info(
