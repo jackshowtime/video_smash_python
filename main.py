@@ -9,10 +9,10 @@ import uuid
 from pysubs2 import SSAEvent, SSAFile
 
 from videosmash import smasher
-from videosmash.lemonsqueezy import check_signing_secret, parse_event, convert_id_to_str_in_json, \
+from videosmash.lemonsqueezy import parse_event, convert_id_to_str_in_json, \
     convert_at_to_datetime_in_json, dispatch_event
 from videosmash.logger import LOGGER, get_content_and_delete_logger, getLogger
-from videosmash.orm import UserHistory, db, get_user_info, check_user_valid
+from videosmash.orm import UserHistory, db, get_user_info, check_user_valid, active_user
 from videosmash.smasher import RequestParam, get_request_content_tokens
 
 app = Flask(__name__)
@@ -24,6 +24,19 @@ def status():
     健康检查使用
     """
     return {'code': 200, 'msg': 'success'}
+
+
+@app.route('/api/active', methods=['POST'])
+def active():
+    """
+     激活码激活, 要注意， device_id如果被Free token激活过，则不允许再激活， 同时用户使用的时候也要判断
+    """
+    token = request.headers.get("token")
+    device_id = request.headers.get("device_id")
+    active_status = active_user(token, device_id)
+    if active_status:
+        return {'code': 403, 'msg': active_status}
+    return {'code': 200, 'msg': 'success', 'msg': 'Activation successful'}
 
 
 @app.route('/api/user_info', methods=['POST'])
@@ -41,10 +54,11 @@ def user_info():
         expire_time = int(user_info.expire_time.timestamp() * 1000)
     info = {
         'year_limit': user_info.year_limit,
-        'year_used_token_count': user_info.year_used_token_count,
+        'year_used_time': user_info.year_used_time,
         'month_limit': user_info.month_limit,
-        'month_used_token_count': user_info.month_used_token_count,
-        'expire_time': expire_time
+        'month_used_time': user_info.month_used_time,
+        'expire_time': expire_time,
+        'product_type': user_info.product_type
 
     }
     return {'code': 200, 'msg': 'success', 'email': user_info.email, 'info': info}
@@ -56,17 +70,11 @@ def clip_with_token():
     带token的clip接口，用户不存在，或者配额使用完，提示相应的内容
     """
     token = request.headers.get("token")
-    valid_result = check_user_valid(token)
+    device_id = request.headers.get("device_id")
+    valid_result = check_user_valid(token, device_id)
     if valid_result:
         return {'code': 403, 'msg': valid_result}
 
-    return clip(token)
-
-
-def clip(token: str):
-    """
-    clip接口
-    """
     result = {'code': 200, 'msg': 'success'}
     param_json = request.json
     language = param_json.get("language")

@@ -239,9 +239,7 @@ def analyse_contexts(
         except Exception as e:
             request_param.trace_logger.exception(e)
 
-    # clip_results.sort(key=lambda x: -(x.end_index - x.start_index))  # 按长度降序排
     clip_results = _process_overlap(clip_results, request_param)
-    # clip_results.sort(key=lambda x: -x.score)
     # 满足时长条件的放在前面，并按评分倒序排
     clip_results.sort(key=lambda x: (-x.duration_satisfy, -x.score))
 
