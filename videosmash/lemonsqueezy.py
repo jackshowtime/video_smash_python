@@ -150,6 +150,9 @@ def insert_or_update_license(body: dict):
     # 存在就更新，不存在就插入
     license.save(force_insert=(not license_db))
 
+    if not subscription_db:
+        abort(400, '"X-Event-Name" Subscription not exists')
+
 
 # def insert_license(body: dict):
 #     attrs = body['data']['attributes']
