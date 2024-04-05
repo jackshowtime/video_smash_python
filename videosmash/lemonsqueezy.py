@@ -138,6 +138,7 @@ def insert_or_update_license(body: dict):
         license.product_name = subscription_db.product_name
         license.variant_id = subscription_db.variant_id
         license.variant_name = subscription_db.variant_name
+        license.last_subscription_at = subscription_db.updated_at
 
         product_db: Product = Product.get_or_none(
             (Product.product_id == license.product_id) & (Product.variant_id == license.variant_id))

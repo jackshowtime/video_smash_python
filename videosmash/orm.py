@@ -63,6 +63,7 @@ class License(Model):
     created_at = DateTimeField()  # 创建时间
     updated_at = DateTimeField()  # 更新时间
     test_mode = IntegerField()  # 是否测试模式生成的记录
+    last_subscription_at = DateTimeField()  # 最近一次订阅更新时间, 用于计算限额
     product_id = BigIntegerField()  # 产品编号
 
     device_id = CharField()  # 激活的设备编号
