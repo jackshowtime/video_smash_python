@@ -16,8 +16,9 @@ class Product(Model):
     product_type = CharField()  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
     variant_id = BigIntegerField()  # 变体编号
     variant_name = CharField()  # 变体名称
-    year_limit = IntegerField()  # 每年可以消耗的时间上限，单位分钟  <=0时不限
-    month_limit = IntegerField()  # 每月可以消耗的时间上限，单位分钟 <=0时不限
+    total_limit = IntegerField()  # 共计可以消耗的时间上限，单位分钟  -1时不限
+    year_limit = IntegerField()  # 每年可以消耗的时间上限，单位分钟  -1时不限
+    month_limit = IntegerField()  # 每月可以消耗的时间上限，单位分钟 -1时不限
     create_time = DateTimeField()  # 记录的创建时间
     update_time = DateTimeField()  # 记录的更新时间
     is_online = IntegerField()  # 是否线上产品,  1：线上， 其他测试
@@ -72,6 +73,7 @@ class License(Model):
     product_type = CharField()  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
     variant_id = BigIntegerField()  # 变体编号
     variant_name = CharField()  # 变体名称
+    total_limit = IntegerField()  # 共计可以消耗的时间上限，单位分钟  -1时不限
     year_limit = IntegerField()  # 每年可以消耗的时间上限，单位分钟  -1时不限
     month_limit = IntegerField()  # 每月可以消耗的时间上限，单位分钟 -1时不限
 

@@ -97,6 +97,7 @@ def insert_or_update_subscription(body: dict):
     subscription.variant_id = attrs['variant_id']
     subscription.variant_name = attrs['variant_name']
     subscription.user_email = attrs['user_email']
+    subscription.user_name = attrs['user_name']
     subscription.ends_at = attrs['ends_at']
     subscription.trial_ends_at = attrs['trial_ends_at']
     subscription.renews_at = attrs['renews_at']
@@ -143,8 +144,9 @@ def insert_or_update_license(body: dict):
         product_db: Product = Product.get_or_none(
             (Product.product_id == license.product_id) & (Product.variant_id == license.variant_id))
         if product_db:
-            license.year_limit = product_db.year_limit  # 每年可以消耗的时间上限，单位分钟  <=0时不限
-            license.month_limit = product_db.month_limit  # 每月可以消耗的时间上限，单位分钟 <=0时不限
+            license.year_limit = product_db.year_limit  # 每年可以消耗的时间上限，单位分钟  -1时不限
+            license.month_limit = product_db.month_limit  # 每月可以消耗的时间上限，单位分钟 -1时不限
+            license.total_limit = product_db.total_limit  # 共计可以消耗的时间上限，单位分钟 -1时不限
             license.product_type = product_db.product_type  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
 
     license_db: License = License.get_or_none(License.key == license.key)
