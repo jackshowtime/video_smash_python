@@ -201,7 +201,8 @@ def get_user_info(key: str) -> License:
     """
     license: License = License.get_or_none((License.key == key))
     # 则填充用户信息
-    fill_user_info(license)
+    if license:
+        fill_user_info(license)
 
     return license
 
