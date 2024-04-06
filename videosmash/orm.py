@@ -1,12 +1,29 @@
-from datetime import datetime, timedelta
+from datetime import datetime
+from enum import unique
 
 from peewee import Model, CharField, IntegerField, DateTimeField, TextField, fn, BigIntegerField
 
 from playhouse.pool import PooledMySQLDatabase
+from strenum import StrEnum
 
 db = PooledMySQLDatabase('clip', user='admin', password='8ooH4yOIocYnXTZ2yaMN',
                          host='database-1.cduuqqkqmy5y.us-west-1.rds.amazonaws.com', port=3306, max_connections=20,
                          stale_timeout=300)
+
+
+@unique
+class ProductType(StrEnum):
+    Free = 'Free'
+    Starter = 'Starter'
+    Pro = 'Pro'
+    Refueling = 'Refueling'
+
+
+@unique
+class LimitType(StrEnum):
+    Month = 'month'
+    Year = 'year'
+    Total = 'total'
 
 
 # 产品定义类, product_id和variant_id联合主键
@@ -16,7 +33,7 @@ class Product(Model):
     product_type = CharField()  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
     variant_id = BigIntegerField()  # 变体编号
     variant_name = CharField()  # 变体名称
-    limit_type = CharField() # 限制类型 month: 月限额类型,月订阅类型， year: 年限额类型，年订阅类型， total: 总限额类型，一次性支付类型
+    limit_type = CharField()  # 限制类型 month: 月限额类型,月订阅类型， year: 年限额类型，年订阅类型， total: 总限额类型，一次性支付类型
     limit_value = IntegerField()  # 限制值
 
     create_time = DateTimeField()  # 记录的创建时间
@@ -27,6 +44,26 @@ class Product(Model):
         database = db
         table_name = 'product'
         primary_key = False
+
+
+# 订单表
+class Order(Model):
+    order_id = CharField(primary_key=True)  # 订单编号
+    status = CharField()  # 订单状态
+    product_id = BigIntegerField()  # 产品编号
+    product_name = CharField()  # 产品名称
+    variant_id = BigIntegerField()  # 变体编号
+    variant_name = CharField()  # 变体名称
+    user_email = CharField()  # 用户的电子邮箱
+    user_name = CharField()  # 用户的名称
+    total_formatted = CharField()  # 总额
+    created_at = DateTimeField()  # 创建时间
+    updated_at = DateTimeField()  # 更新时间
+    test_mode = IntegerField()  # 是否测试模式生成的记录
+
+    class Meta:
+        database = db
+        table_name = 'order'
 
 
 # 用户订阅记录表，
@@ -64,11 +101,10 @@ class License(Model):
     created_at = DateTimeField()  # 创建时间
     updated_at = DateTimeField()  # 更新时间
     test_mode = IntegerField()  # 是否测试模式生成的记录
-    last_subscription_at = DateTimeField()  # 最近一次订阅更新时间, 用于计算限额
     product_id = BigIntegerField()  # 产品编号
 
     device_id = CharField()  # 激活的设备编号
-    # 以下从product表取，先根据order_id 从 subscription 表中取出 product_id和variant_id，再从product表补齐产品信息
+    # 以下从product表取，先根据order_id 从 Order 表中取出 product_id和variant_id，再从product表补齐产品信息
     product_name = CharField()  # 产品名称
     product_type = CharField()  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
     variant_id = BigIntegerField()  # 变体编号
@@ -164,20 +200,31 @@ def get_user_info(key: str) -> License:
     获取用户的信息以及当前token等限额使用量
     """
     license: License = License.get_or_none((License.key == key))
-    # 激活码存在并且没有过期，则填充用户信息
-    if license and license.disabled == 0:
-        fill_used_count(license)
+    # 则填充用户信息
+    fill_user_info(license)
 
     return license
 
 
-def fill_used_count(license: License):
+def fill_user_info(license: License):
     """
     计算用户最近一个月或年订阅周其的使用时长, 月限填充月使用时长，年限填充年使用时长
     """
     # 计算最近一个周期消耗的时长，换算为分钟
+    # Free计算逻辑，按自然月算，最多会超一个月
+
+    last_subscription_at = None
+    # Free 版将日期调整为当前月份的第一天
+    if license.product_type == ProductType.Free:
+        last_subscription_at = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:
+        subscription_db: Subscription = Subscription.get_or_none(
+            Subscription.order_id == license.order_id)
+        if subscription_db:
+            last_subscription_at = subscription_db.updated_at
+
     used_time_one_period = UserHistory.select(fn.SUM(UserHistory.duration)).where(
-        (UserHistory.code == license.key) & (UserHistory.create_time >= license.last_subscription_at)).scalar()
+        (UserHistory.code == license.key) & (UserHistory.create_time >= last_subscription_at)).scalar()
 
     if not used_time_one_period:
         used_time_one_period = 0

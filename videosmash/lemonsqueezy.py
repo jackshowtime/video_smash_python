@@ -16,7 +16,7 @@ from strenum import StrEnum
 from werkzeug.datastructures import Headers
 
 from videosmash.logger import LOGGER
-from videosmash.orm import UserOrder, Product, Subscription, License
+from videosmash.orm import Product, Subscription, License, Order
 
 # For checking whether the requests are sent from Lemon Squeezy.
 # https://docs.lemonsqueezy.com/help/webhooks#signing-requests
@@ -82,6 +82,37 @@ def parse_event(headers: Headers) -> Event:
         abort(400, f'invalid "X-Event-Name", event={event}')
 
 
+def insert_or_update_order(body: dict):
+    """
+    用户订单记录
+    """
+    attrs = body['data']['attributes']
+
+    order = Order()
+    order.order_id = body['data']['id']
+    order.status = attrs['status']
+
+    first_order_item = attrs['first_order_item']
+    order.product_id = first_order_item['product_id']
+    order.product_name = first_order_item['product_name']
+    order.variant_id = first_order_item['variant_id']
+    order.variant_name = first_order_item['variant_name']
+
+    order.user_email = attrs['user_email']
+    order.user_name = attrs['user_name']
+    order.total_formatted = attrs['total_formatted']
+    order.created_at = attrs['created_at']
+    order.updated_at = attrs['updated_at']
+    order.test_mode = attrs['test_mode']
+
+    # 获取产品配额，填充到订单
+    order_db: Order = Order.get_or_none(
+        Order.order_id == order.order_id)
+
+    # 存在就更新，不存在就插入
+    order.save(force_insert=(not order_db))
+
+
 def insert_or_update_subscription(body: dict):
     """
     用户订阅记录
@@ -132,28 +163,22 @@ def insert_or_update_license(body: dict):
     license.disabled = attrs['disabled']
     license.status = attrs['status']
 
-    # 先根据order_id 从 subscription 表中取出 product_id和variant_id，再从product表补齐限制信息
-    subscription_db: Subscription = Subscription.get_or_none(Subscription.order_id == license.order_id)
-    if subscription_db:
-        license.product_id = subscription_db.product_id
-        license.product_name = subscription_db.product_name
-        license.variant_id = subscription_db.variant_id
-        license.variant_name = subscription_db.variant_name
-        license.last_subscription_at = subscription_db.updated_at
+    # 从 subscription 表中取出 product_id和variant_id，再从product表补齐限制信息
+    order_db: Order = Order.get_or_none(Order.order_id == license.order_id)
+    license.product_id = order_db.product_id
+    license.product_name = order_db.product_name
+    license.variant_id = order_db.variant_id
+    license.variant_name = order_db.variant_name
 
-        product_db: Product = Product.get_or_none(
-            (Product.product_id == license.product_id) & (Product.variant_id == license.variant_id))
-        if product_db:
-            license.limit_type = product_db.limit_type
-            license.limit_value = product_db.limit_value  # 限制值
-            license.product_type = product_db.product_type  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
+    product_db: Product = Product.get_or_none(
+        (Product.product_id == license.product_id) & (Product.variant_id == license.variant_id))
+    license.limit_type = product_db.limit_type
+    license.limit_value = product_db.limit_value  # 限制值
+    license.product_type = product_db.product_type  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
 
     license_db: License = License.get_or_none(License.key == license.key)
     # 存在就更新，不存在就插入
     license.save(force_insert=(not license_db))
-
-    if not subscription_db:
-        abort(400, '"X-Event-Name" Subscription not exists')
 
 
 # https://docs.lemonsqueezy.com/help/webhooks#webhook-requests
@@ -164,6 +189,9 @@ def dispatch_event(event: Event, body: dict):
     elif str(event).startswith('subscription_'):
         insert_or_update_subscription(body)
         LOGGER.info(f"subscription回调， body：{body}")
+    elif str(event).startswith('order_'):
+        insert_or_update_order(body)
+        LOGGER.info(f"order回调， body：{body}")
     else:
         LOGGER.info(f'unsupported event, event={str(event)}')
 
@@ -255,34 +283,6 @@ def convert_datetime_to_isoformat_with_z(dt: Union[datetime, str]) -> str:
     if isinstance(dt, str):
         return dt
     return dt.isoformat().replace('+00:00', 'Z')
-
-
-@unique
-class Status(StrEnum):
-    ON_TRIAL = 'on_trial'
-    ACTIVE = 'active'
-    PAUSED = 'paused'
-    PAST_DUE = 'past_due'
-    UNPAID = 'unpaid'
-    CANCELLED = 'cancelled'
-    EXPIRED = 'expired'
-
-
-def convert_subscription_to_response(subscription: dict) -> dict:
-    status = subscription['data']['attributes']['status']
-
-    created_at = subscription['data']['attributes']['created_at']
-    created_at = convert_datetime_to_isoformat_with_z(created_at)
-
-    updated_at = subscription['data']['attributes']['updated_at']
-    updated_at = convert_datetime_to_isoformat_with_z(updated_at)
-
-    return {
-        'available': status == str(Status.ON_TRIAL) or status == str(Status.ACTIVE),
-        'status': status,
-        'created_at': created_at,
-        'updated_at': updated_at,
-    }
 
 
 if __name__ == '__main__':

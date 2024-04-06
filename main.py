@@ -47,7 +47,7 @@ def user_info():
     token = request.headers.get("token")
     user_info: License = get_user_info(token)
     if not user_info:
-        return {'code': 403, 'msg': 'user forbidden'}
+        return {'code': 403, 'msg': 'license key does not exist'}
 
     expires_at = None
     if user_info.expires_at:
