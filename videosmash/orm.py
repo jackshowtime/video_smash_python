@@ -16,9 +16,9 @@ class Product(Model):
     product_type = CharField()  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
     variant_id = BigIntegerField()  # 变体编号
     variant_name = CharField()  # 变体名称
-    total_limit = IntegerField()  # 共计可以消耗的时间上限，单位分钟  -1时不限
-    year_limit = IntegerField()  # 每年可以消耗的时间上限，单位分钟  -1时不限
-    month_limit = IntegerField()  # 每月可以消耗的时间上限，单位分钟 -1时不限
+    limit_type = CharField() # 限制类型 month: 月限额类型,月订阅类型， year: 年限额类型，年订阅类型， total: 总限额类型，一次性支付类型
+    limit_value = IntegerField()  # 限制值
+
     create_time = DateTimeField()  # 记录的创建时间
     update_time = DateTimeField()  # 记录的更新时间
     is_online = IntegerField()  # 是否线上产品,  1：线上， 其他测试
@@ -73,9 +73,12 @@ class License(Model):
     product_type = CharField()  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
     variant_id = BigIntegerField()  # 变体编号
     variant_name = CharField()  # 变体名称
-    total_limit = IntegerField()  # 共计可以消耗的时间上限，单位分钟  -1时不限
-    year_limit = IntegerField()  # 每年可以消耗的时间上限，单位分钟  -1时不限
-    month_limit = IntegerField()  # 每月可以消耗的时间上限，单位分钟 -1时不限
+
+    limit_type = CharField()  # 限制类型 month: 月限额类型,月订阅类型， year: 年限额类型，年订阅类型， total: 总限额类型，一次性支付类型
+    limit_value = IntegerField()  # 限制值
+
+    used_time_within_period = None  # 本订阅周期使用时长
+    usable_time_within_period = None  # 本订阅周期可使用时长
 
     class Meta:
         database = db
@@ -156,69 +159,54 @@ def active_user(code: str, device_id: str) -> str:
     return 'Free plan does not allow repeated activation'
 
 
-def get_user_info(code: str) -> UserOrder:
+def get_user_info(key: str) -> License:
     """
     获取用户的信息以及当前token等限额使用量
     """
-    user_order: UserOrder = UserOrder.get_or_none((UserOrder.code == code) & (UserOrder.status == 1))
-    if user_order:
-        month_used_time, year_used_time = get_used_count(code)
-        user_order.month_used_time = month_used_time
-        user_order.year_used_time = year_used_time
+    license: License = License.get_or_none((License.key == key))
+    # 激活码存在并且没有过期，则填充用户信息
+    if license and license.disabled == 0:
+        fill_used_count(license)
 
-    return user_order
+    return license
 
 
-def get_used_count(code: str) -> tuple[int, int]:
+def fill_used_count(license: License):
     """
-    计算用户最近一个月和年的时长
+    计算用户最近一个月或年订阅周其的使用时长, 月限填充月使用时长，年限填充年使用时长
     """
-    # 获取当前时间
-    current_time = datetime.now()
-    # 计算一个月前的时间
-    one_month_ago = current_time - timedelta(days=30)
+    # 计算最近一个周期消耗的时长，换算为分钟
+    used_time_one_period = UserHistory.select(fn.SUM(UserHistory.duration)).where(
+        (UserHistory.code == license.key) & (UserHistory.create_time >= license.last_subscription_at)).scalar()
 
-    # 计算一年前的时间
-    one_year_ago = current_time - timedelta(days=365)
+    if not used_time_one_period:
+        used_time_one_period = 0
+    used_time_one_period = int(used_time_one_period / 60)
 
-    # 计算最近一个月消耗的时长，换算为分钟
-    month_used_time = UserHistory.select(fn.SUM(UserHistory.duration)).where(
-        (UserHistory.code == code) & (UserHistory.create_time >= one_month_ago)).scalar()
+    license.used_time_within_period = used_time_one_period
 
-    if not month_used_time:
-        month_used_time = 0
-    month_used_time = month_used_time / 60
-
-    # 计算最近一年消耗的时长，换算为分钟
-    year_used_time = UserHistory.select(fn.SUM(UserHistory.duration)).where(
-        (UserHistory.code == code) & (UserHistory.create_time >= one_year_ago)).scalar()
-
-    if not year_used_time:
-        year_used_time = 0
-    year_used_time = year_used_time / 60
-
-    # 输出结果
-    return int(month_used_time), int(year_used_time)
+    license.usable_time_within_period = license.limit_value - used_time_one_period
+    # TODO 可用时长加上加油包可用时长
 
 
-def check_user_valid(code: str, device_id: str = None) -> str:
+def check_user_valid(key: str, device_id: str = None) -> str:
     """
     检查用户的有效性
     通过返回None， 其他情况返回相应的字符串说明
     """
-    user_order: UserOrder = get_user_info(code)
+    license: License = get_user_info(key)
     db.close()
-    if not user_order:
-        return 'user does not exist'
+    if not license:
+        return 'license key does not exist'
 
-    if user_order.expire_time < datetime.now():
-        return 'user already expired'
+    if not license.disabled == 0:
+        return 'license key not available.'
 
-    if user_order.month_used_time > user_order.month_limit:
-        return 'used time sum exceed month limit!'
+    if license.expires_at and license.expires_at < datetime.now():
+        return 'license key already expired'
 
-    if user_order.year_used_time > user_order.year_limit:
-        return 'used time sum exceed year limit!'
+    if license.usable_time_within_period and license.usable_time_within_period <= 0:
+        return 'The duration of use has exceeded the limit'
 
     # TODO Free套餐时的设备ID校验
 

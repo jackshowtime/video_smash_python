@@ -12,7 +12,7 @@ from videosmash import smasher
 from videosmash.lemonsqueezy import parse_event, convert_id_to_str_in_json, \
     convert_at_to_datetime_in_json, dispatch_event
 from videosmash.logger import LOGGER, get_content_and_delete_logger, getLogger
-from videosmash.orm import UserHistory, db, get_user_info, check_user_valid, active_user
+from videosmash.orm import UserHistory, db, get_user_info, check_user_valid, active_user, License
 from videosmash.smasher import RequestParam, get_request_content_tokens
 
 app = Flask(__name__)
@@ -45,23 +45,25 @@ def user_info():
      获取用户的信息：包括用户邮箱、套餐限制、已使用的量等
     """
     token = request.headers.get("token")
-    user_info = get_user_info(token)
+    user_info: License = get_user_info(token)
     if not user_info:
         return {'code': 403, 'msg': 'user forbidden'}
 
-    expire_time = None
-    if user_info.expire_time:
-        expire_time = int(user_info.expire_time.timestamp() * 1000)
+    expires_at = None
+    if user_info.expires_at:
+        expires_at = int(user_info.expires_at.timestamp() * 1000)
     info = {
-        'year_limit': user_info.year_limit,
-        'year_used_time': user_info.year_used_time,
-        'month_limit': user_info.month_limit,
-        'month_used_time': user_info.month_used_time,
-        'expire_time': expire_time,
-        'product_type': user_info.product_type
+        'user_email': user_info.user_email,
+        'limit_type': user_info.limit_type,
+        'limit_value': user_info.limit_value,
+        'used_time_within_period': user_info.used_time_within_period,
+        'usable_time_within_period': user_info.usable_time_within_period,
+        'expires_at': expires_at,
+        'product_type': user_info.product_type,
+        'disabled': user_info.disabled
 
     }
-    return {'code': 200, 'msg': 'success', 'email': user_info.email, 'info': info}
+    return {'code': 200, 'msg': 'success', 'email': user_info.user_email, 'info': info}
 
 
 @app.route('/api/clip_verify', methods=['POST'])

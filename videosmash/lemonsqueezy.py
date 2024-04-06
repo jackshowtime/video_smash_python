@@ -144,9 +144,8 @@ def insert_or_update_license(body: dict):
         product_db: Product = Product.get_or_none(
             (Product.product_id == license.product_id) & (Product.variant_id == license.variant_id))
         if product_db:
-            license.year_limit = product_db.year_limit  # 每年可以消耗的时间上限，单位分钟  -1时不限
-            license.month_limit = product_db.month_limit  # 每月可以消耗的时间上限，单位分钟 -1时不限
-            license.total_limit = product_db.total_limit  # 共计可以消耗的时间上限，单位分钟 -1时不限
+            license.limit_type = product_db.limit_type
+            license.limit_value = product_db.limit_value  # 限制值
             license.product_type = product_db.product_type  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
 
     license_db: License = License.get_or_none(License.key == license.key)
@@ -155,30 +154,6 @@ def insert_or_update_license(body: dict):
 
     if not subscription_db:
         abort(400, '"X-Event-Name" Subscription not exists')
-
-
-# def insert_license(body: dict):
-#     attrs = body['data']['attributes']
-#     key = attrs['key']
-#     user_email = attrs['user_email']
-#     product_id = attrs['product_id']
-#     expire_at = attrs['expires_at']
-#     status = 0 if attrs['disabled'] else 1
-#     test_mode = 1 if attrs['test_mode'] else 0
-#
-#     # 获取产品配额，填充到订单
-#     product: Product = Product.get_or_none(Product.product_id == product_id)
-#     user_order = UserOrder(code=key, email=user_email, product_id=product_id, product_type=product.product_type,
-#                            status=status, year_limit=product.year_limit,
-#                            month_limit=product.month_limit,
-#                            expire_time=expire_at, test_mode=test_mode)
-#
-#     # 存在就更新，不存在就插入
-#     user_order_from_db: UserOrder = UserOrder.get_or_none((UserOrder.code == key))
-#     if user_order_from_db:
-#         user_order.save()
-#     else:
-#         user_order.save(force_insert=True)
 
 
 # https://docs.lemonsqueezy.com/help/webhooks#webhook-requests
