@@ -136,12 +136,50 @@ def insert_or_update_subscription(body: dict):
     subscription.updated_at = attrs['updated_at']
     subscription.test_mode = attrs['test_mode']
 
-    # 获取产品配额，填充到订单
+    # 更新or插入
     subscription_db: Subscription = Subscription.get_or_none(
         Subscription.subscription_id == subscription.subscription_id)
 
     # 存在就更新，不存在就插入
     subscription.save(force_insert=(not subscription_db))
+
+    # 变更subscription的时候也需要更新许可证
+    license_db: License = License.get_or_none(License.order_id == subscription.order_id)
+    if license_db:
+        _insert_or_update_license_inner(license_db)
+
+
+def _insert_or_update_license_inner(license: License):
+    # 从 subscription 表中取出 product_id和variant_id。因为用户可以切换订阅，所以优先从subscription取
+    # subscription不存在时，从order表取，非订阅模式也只能从order取
+    subscription_db: Subscription = Subscription.get_or_none(
+        Subscription.order_id == license.order_id)
+    if subscription_db:
+        license.product_id = subscription_db.product_id
+        license.product_name = subscription_db.product_name
+        license.variant_id = subscription_db.variant_id
+        license.variant_name = subscription_db.variant_name
+    else:
+        order_db: Order = Order.get_or_none(Order.order_id == license.order_id)
+        license.product_id = order_db.product_id
+        license.product_name = order_db.product_name
+        license.variant_id = order_db.variant_id
+        license.variant_name = order_db.variant_name
+
+    # 从product表补齐限制信息
+    product_db: Product = Product.get_or_none(
+        (Product.product_id == license.product_id) & (Product.variant_id == license.variant_id))
+
+    if not product_db:
+        LOGGER.error(f'no_product: product_id={license.product_id}, variant_id={license.variant_id}')
+
+    license.limit_type = product_db.limit_type
+    license.limit_value = product_db.limit_value  # 限制值
+    license.product_type = product_db.product_type  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
+
+    license_db: License = License.get_or_none(License.key == license.key)
+    # 存在就更新，不存在就插入
+    license.save(force_insert=(not license_db))
 
 
 def insert_or_update_license(body: dict):
@@ -163,22 +201,7 @@ def insert_or_update_license(body: dict):
     license.disabled = attrs['disabled']
     license.status = attrs['status']
 
-    # 从 subscription 表中取出 product_id和variant_id，再从product表补齐限制信息
-    order_db: Order = Order.get_or_none(Order.order_id == license.order_id)
-    license.product_id = order_db.product_id
-    license.product_name = order_db.product_name
-    license.variant_id = order_db.variant_id
-    license.variant_name = order_db.variant_name
-
-    product_db: Product = Product.get_or_none(
-        (Product.product_id == license.product_id) & (Product.variant_id == license.variant_id))
-    license.limit_type = product_db.limit_type
-    license.limit_value = product_db.limit_value  # 限制值
-    license.product_type = product_db.product_type  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
-
-    license_db: License = License.get_or_none(License.key == license.key)
-    # 存在就更新，不存在就插入
-    license.save(force_insert=(not license_db))
+    _insert_or_update_license_inner(license)
 
 
 # https://docs.lemonsqueezy.com/help/webhooks#webhook-requests

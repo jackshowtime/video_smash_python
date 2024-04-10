@@ -121,26 +121,6 @@ class License(Model):
         table_name = 'license'
 
 
-# 定义用户类
-class UserOrder(Model):
-    code = CharField(primary_key=True)
-    product_id = IntegerField()  # 产品编号
-    product_type = CharField()  # Free：免费，Starter：基础版，Pro：高级版，Refueling：加油包
-    active_device_id = CharField()  # 激活的设备编号，如uuid等，当product_type=Free时，只允许这个设备才能使用
-    email = CharField()  # 用户的电子邮箱
-    expire_time = DateTimeField()  # 过期时间
-    status = IntegerField()  # 订单状态  当前状态（1：生效中， 0：失效）
-    year_limit = IntegerField()  # 年时长限制
-    month_limit = IntegerField()  # 月使用时长限制
-    test_mode = IntegerField()  # 是否测试模式生成的记录
-    month_used_time = 0  # 月使用时长
-    year_used_time = 0  # 年使用时长
-
-    class Meta:
-        database = db
-        table_name = 'user_order'
-
-
 # 用户使用记录表
 class UserHistory(Model):
     code = CharField()  # 请求使用的token
@@ -213,7 +193,6 @@ def fill_user_info(license: License):
     """
     # 计算最近一个周期消耗的时长，换算为分钟
     # Free计算逻辑，按自然月算，最多会超一个月
-
     last_subscription_at = None
     # Free 版将日期调整为当前月份的第一天
     if license.product_type == ProductType.Free:
@@ -234,6 +213,18 @@ def fill_user_info(license: License):
     license.used_time_within_period = used_time_one_period
 
     license.usable_time_within_period = license.limit_value - used_time_one_period
+
+    # 如果过期，设置lisense不可用
+    if license.expires_at <= datetime.now():
+        license.disabled = 1
+
+    # 如果不可用，清零如下数值
+    if not license.disabled == 0:
+        license.limit_value = 0
+        license.usable_time_within_period = 0
+        license.used_time_within_period = 0
+
+
     # TODO 可用时长加上加油包可用时长
 
 
@@ -262,13 +253,4 @@ def check_user_valid(key: str, device_id: str = None) -> str:
 
 
 if __name__ == '__main__':
-
-    userOrder = UserOrder(code='eersdddds', email='yusheng@163.com', status=1, year_limit=10, month_limit=100000,
-                          expire_time='2025/12/31 23:59:59')
-    user_order_from_db: UserOrder = UserOrder.get_or_none((UserOrder.code == userOrder.code))
-    if user_order_from_db:
-        userOrder.save()
-    else:
-        userOrder.save(force_insert=True)
-
-    print(check_user_valid(userOrder.code))
+    pass

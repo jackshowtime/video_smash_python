@@ -258,8 +258,8 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
             hook_result_parts, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
                                                                    request_param.trace_logger, request_param.gpt_model)
         except Exception as e:
-            hook_task_result, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
-                                                                  request_param.trace_logger, request_param.gpt_model)
+            hook_result_parts, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
+                                                                   request_param.trace_logger, request_param.gpt_model)
 
         token_amount = token_amount + token_count
 
