@@ -215,7 +215,7 @@ def fill_user_info(license: License):
     license.usable_time_within_period = license.limit_value - used_time_one_period
 
     # 如果过期，设置lisense不可用
-    if license.expires_at <= datetime.now():
+    if license.expires_at and license.expires_at <= datetime.now():
         license.disabled = 1
 
     # 如果不可用，清零如下数值
