@@ -11,7 +11,8 @@ here are {{context_lines|length}} lines of text with triple dashes:
 {{i}} {{line.text}}
 {% endfor -%}
 ---
-your job is to find out a part of sentences related to the topic given above as long as possible. Reply with a valid json containing fields:
+Your job is to extract continuous and relevant thematic content, preferably lengthy, and ideally containing the mentioned topic content with triple quotes.
+Reply with a valid json containing fields:
 - "seq", a list of indexes to the relevant sentences.
     - it would be much better if indexes are continuous.
     - DON'T involve any irrelevant sentences

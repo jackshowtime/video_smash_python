@@ -35,6 +35,9 @@ def _create_openai_client() -> OpenAI:
 _OPEN_AI_CLIENT: Final = _create_openai_client()
 _DEFAULT_MODEL_NAME = "gpt-4-1106-preview"
 
+_DEFAULT_ONE_PHASE_MODEL_NAME = "gpt-4-turbo-2024-04-09"
+_DEFAULT_TWO_PHASE_MODEL_NAME = "gpt-3.5-turbo-0125"
+
 
 def md_to_text(input: str) -> str:
     matches = re.findall(r'(```json(?:.+)```)', input, re.S)
@@ -78,6 +81,29 @@ def request_gpt(
 
 T = TypeVar("T")
 
+
+def request_gpt_one_phase(
+        question: str,
+        t: type[T],
+        trace_logger: logging.Logger,
+        model: str = _DEFAULT_ONE_PHASE_MODEL_NAME) -> Tuple[T, int]:
+    """
+    一阶段调用
+    """
+    result, token_count = request_gpt_validated(question, t, trace_logger, model)
+    return result, token_count
+
+
+def request_gpt_two_phase(
+        question: str,
+        t: type[T],
+        trace_logger: logging.Logger,
+        model: str = _DEFAULT_TWO_PHASE_MODEL_NAME) -> Tuple[T, int]:
+    """
+    二阶段调用
+    """
+    result, token_count = request_gpt_validated(question, t, trace_logger, model)
+    return result, token_count
 
 def request_gpt_validated(
         question: str,

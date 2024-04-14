@@ -7,7 +7,7 @@ from jinja2 import Environment, FileSystemLoader
 from pydantic import BaseModel
 from pysubs2.time import ms_to_str
 
-from videosmash.clients.gpt_client import count_string_tokens, request_gpt_validated
+from videosmash.clients.gpt_client import count_string_tokens, request_gpt_one_phase, request_gpt_two_phase
 from videosmash.logger import LOGGER
 import pysubs2
 from pysubs2 import SSAEvent
@@ -45,7 +45,7 @@ class EstimateResultModel(BaseModel):
     seq: list[int]  # 内容的序号列表
     start_index: Optional[int] = 0  # 修正后的下界
     end_index: Optional[int] = 0  # 修正后的上界
-    duration_satisfy: Optional[bool] = True  # 时长是否满足要求
+    duration_satisfy_type: Optional[int] = 0  # 时长是否满足要求, 0:严格满足， 1:稍短  2:过短
 
 
 class EstimateContextResultModel(EstimateResultModel):
@@ -65,7 +65,7 @@ class ClipSubtitleResult(BaseModel):
     end_time: str  # 结束时间
     viral_reason: str  # 得分理由
     viral_score: float  # 流行度得分
-    duration_satisfy: Optional[bool] = True  # 时长是否满足要求
+    duration_satisfy_type: Optional[int] = 0  # 时长是否满足要求, 0:严格满足， 1:稍短  2:过短
 
 
 class RequestParam(BaseModel):
@@ -113,7 +113,7 @@ def expand_index_within_time(
     duration = lines[end_index].end_time - lines[start_index].start_time
 
     # 目标时长扩大1.2倍，后面对结果就不做截断了
-    target_duration = get_target_duration(clip_type)[1] * 1000
+    target_duration = get_target_duration(clip_type)[0] * 1000
 
     # 然后按比例计算上下文容许的token数
     if hook_result.type == "start":
@@ -166,11 +166,11 @@ def get_target_duration(clip_type: str) -> tuple[int, int]:
     获取切片目标时长, 切片长度  auto, <30s, 30s-60s, 60s-90s, 90s-180s
     """
     clip_dict = {
-        'Auto': [10, 60],
-        '<30s': [10, 30],
-        '30s-60s': [30, 60],
-        '60s-90s': [60, 90],
-        '90s-3min': [90, 180]
+        'Auto': [60, 30, 15],
+        '<30s': [30, 10, 10],
+        '30s-60s': [60, 30, 20],
+        '60s-90s': [90, 50, 40],
+        '90s-3min': [180, 90, 60]
     }
 
     target_duration = clip_dict.get(clip_type, clip_dict.get('Auto'))
@@ -190,8 +190,12 @@ def validate_clip(clip_type: str, lines: list[ASRSentence], clip: EstimateContex
 
     duration = end_time - start_time
     # 时长过短的数据打个标
-    if duration < target_duration[0] * 0.8:
-        clip.duration_satisfy = False
+    if duration < target_duration[1]:
+        clip.duration_satisfy_type = 1
+
+    # 时长过短的数据打个标
+    if duration < target_duration[2]:
+        clip.duration_satisfy_type = 2
 
 
 def analyse_contexts(
@@ -201,10 +205,10 @@ def analyse_contexts(
 ) -> Tuple[list[EstimateContextResultModel], int]:
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
     tasks = []
-    for hook_result in hook_results[:20]:
+    for hook_result in hook_results[:50]:
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
 
-        tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_validated, prompt, EstimateContextResultModel,
+        tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_two_phase, prompt, EstimateContextResultModel,
                                                          request_param.trace_logger, request_param.estimate_gpt_model))
 
     clip_results: list[EstimateContextResultModel] = []
@@ -241,8 +245,7 @@ def analyse_contexts(
 
     clip_results = _process_overlap(clip_results, request_param)
     # 满足时长条件的放在前面，并按评分倒序排
-    clip_results.sort(key=lambda x: (-x.duration_satisfy, -x.score))
-
+    clip_results.sort(key=lambda x: (x.duration_satisfy_type, -x.score))
     return clip_results, token_amount
 
 
@@ -255,10 +258,10 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
         prompt = get_prompt_to_recognize_hook(parts, request_param)
         # 做一次异常重试
         try:
-            hook_result_parts, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
+            hook_result_parts, token_count = request_gpt_one_phase(prompt, list[EstimateHookResultModel],
                                                                    request_param.trace_logger, request_param.gpt_model)
         except Exception as e:
-            hook_result_parts, token_count = request_gpt_validated(prompt, list[EstimateHookResultModel],
+            hook_result_parts, token_count = request_gpt_one_phase(prompt, list[EstimateHookResultModel],
                                                                    request_param.trace_logger, request_param.gpt_model)
 
         token_amount = token_amount + token_count
@@ -299,7 +302,7 @@ def _process_overlap(hook_results: list[EstimateResultModel], request_param: Req
             no_overlap_hook_len = no_overlap_hook.end_index - no_overlap_hook.start_index
             hook_result_len = hook_result.end_index - hook_result.start_index
             # 判断重合度
-            if hook_result_len > 0 and overlap_len / hook_result_len > 0.8 and overlap_len / no_overlap_hook_len > 0.8:
+            if hook_result_len > 0 and overlap_len / hook_result_len > 0.9 and overlap_len / no_overlap_hook_len > 0.9:
                 has_overlap = True
                 if request_param:
                     request_param.trace_logger.info(f"重合度过滤: {hook_result}, {no_overlap_hook}")
@@ -324,7 +327,9 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
         for segment in asr_lines
     )
 
+    # 一阶段
     hook_samples, token_amount_hooks = analyse_hooks(asr_sentences, request_param)
+    # 二阶段
     context_results, token_amount_analyse = analyse_contexts(asr_sentences, hook_samples, request_param)
 
     clip_results: list[ClipSubtitleResult] = []
@@ -332,7 +337,8 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
         start_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[0]].start, True)
         end_time = pysubs2.time.ms_to_str(asr_lines[ctx.seq[-1]].end, True)
         clip = ClipSubtitleResult(title=ctx.title, viral_reason=ctx.reason, viral_score=ctx.score * 10,
-                                  start_time=start_time, end_time=end_time, duration_satisfy=ctx.duration_satisfy)
+                                  start_time=start_time, end_time=end_time,
+                                  duration_satisfy_type=ctx.duration_satisfy_type)
         clip_results.append(clip)
 
     request_param.trace_logger.info(

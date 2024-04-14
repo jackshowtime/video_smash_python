@@ -73,6 +73,8 @@ def clip_with_token():
     """
     token = request.headers.get("token")
     device_id = request.headers.get("device_id")
+    app_version = request.headers.get("app_version")
+
     valid_result = check_user_valid(token, device_id)
     if valid_result:
         return {'code': 403, 'msg': valid_result}
