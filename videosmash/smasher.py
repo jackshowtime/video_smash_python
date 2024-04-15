@@ -102,10 +102,11 @@ def expand_index_within_time(
         hook_result: EstimateHookResultModel,
         lines: list[ASRSentence],
         clip_type: Optional[str]
-):
+) -> bool:
     """
     切片长度  Auto, <30s, 30s-60s, 60s-90s, 90s-180s
-    计算给定hook的上下界下标
+    计算给定hook的上下界下标。
+    若扩充后时间超长，多于目标长度的2倍，但返回false
     """
     # 先计算hook语句的时长
     start_index = hook_result.seq[0]
@@ -139,6 +140,10 @@ def expand_index_within_time(
 
     hook_result.start_index = start_index
     hook_result.end_index = end_index
+
+    # 补充
+    final_duration = lines[end_index].end_time - lines[start_index].start_time
+    return final_duration <= target_duration * 2
 
 
 def get_prompt_to_estimate_context(
@@ -205,7 +210,7 @@ def analyse_contexts(
 ) -> Tuple[list[EstimateContextResultModel], int]:
     """将话题切入点附近的句子捞出来问下GPT哪些内容是相关的（起承转合的关系判断）"""
     tasks = []
-    for hook_result in hook_results[:50]:
+    for hook_result in hook_results[:20]:
         prompt = get_prompt_to_estimate_context(hook_result, lines, request_param)
 
         tasks.append(_GLOBAL_THREAD_POOL_EXECUTOR.submit(request_gpt_two_phase, prompt, EstimateContextResultModel,
@@ -274,8 +279,11 @@ def analyse_hooks(lines: list[ASRSentence], request_param: RequestParam) -> Tupl
 
             hook_result.seq.sort()
             if hook_result.seq[-1] < len(lines) and hook_result.seq[0] >= 0:
-                # 扩充上下文
-                expand_index_within_time(hook_result, lines, request_param.clips)
+                # 扩充上下文，时间长度过长，则过滤掉
+                succ: bool = expand_index_within_time(hook_result, lines, request_param.clips)
+                if not succ:
+                    request_param.trace_logger.info(f"一阶段clip过长过滤: {hook_result}")
+                    continue
                 hook_results.append(hook_result)
 
     # 处理重叠
