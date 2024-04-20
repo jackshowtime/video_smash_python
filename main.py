@@ -94,7 +94,8 @@ def clip_with_token():
     gpt_model = param_json.get("gpt_model")
     estimate_gpt_model = param_json.get("estimate_gpt_model")
 
-    is_debug_model = recognize_template or estimate_template or gpt_model or estimate_gpt_model
+    # is_debug_model = recognize_template or estimate_template or gpt_model or estimate_gpt_model
+    is_debug_model = True
 
     trace_id = str(uuid.uuid4()).replace('-', '')
     trace_logger = getLogger(trace_id)
