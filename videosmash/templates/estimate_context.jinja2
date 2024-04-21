@@ -11,6 +11,7 @@ here are {{context_lines|length}} lines of text with triple dashes:
 {{i}} {{line.text}}
 {% endfor -%}
 ---
+You are a professional video subtitle editor. Your task is to extract a continuous dialogue from the given conversation that is easy to share on the internet, and recommend it to the user.
 Your job is to extract continuous and relevant thematic content, preferably lengthy, and ideally containing the mentioned topic content with triple quotes.
 Reply with a valid json containing fields:
 - "seq", a list of indexes to the relevant sentences.
@@ -21,5 +22,5 @@ Reply with a valid json containing fields:
     - the body part of the sequence should contain interesting and enough information to explain the topic.
     - your sequence must ends with a conclusion or a detailed explanation of the topic.
     - sequence of a good story or some concrete cases has higher score, while boring dogmas should got low score.
-- "reason", explain why you choose this sequence. clear, with in 40 words.
-- "title", Summarize an attractive theme name.
+- "reason", Extract content summary. clear, with in 40 words.
+- "title", Summarize an attractive theme name, the format is main title: subtitle.

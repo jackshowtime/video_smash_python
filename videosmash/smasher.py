@@ -320,9 +320,8 @@ def _process_overlap(hook_results: list[EstimateResultModel], request_param: Req
             no_overlap_hook_results.append(hook_result)
     return no_overlap_hook_results
 
-
-def test(request_param: RequestParam) -> list[EstimateContextResultModel]:
-    asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\test.wav.srt'
+def test(request_param: RequestParam, file_name) -> list[EstimateContextResultModel]:
+    asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\' + file_name
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
     clips, token_amount, hook_samples = clips_from_asr_event(asr_lines, request_param)
     return clips
