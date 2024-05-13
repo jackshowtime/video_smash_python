@@ -11,6 +11,6 @@ services:
     logging:
       driver: awslogs
       options:
-        awslogs-region: us-west-1
+        awslogs-region: us-west-2
         awslogs-group: clip-server
         awslogs-datetime-format: '%Y-%m-%d %H:%M:%S'
