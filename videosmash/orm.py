@@ -7,7 +7,7 @@ from playhouse.pool import PooledMySQLDatabase
 from strenum import StrEnum
 
 db = PooledMySQLDatabase('clip', user='admin', password='8ooH4yOIocYnXTZ2yaMN',
-                         host='database-1.cduuqqkqmy5y.us-west-1.rds.amazonaws.com', port=3306, max_connections=20,
+                         host='database-1.cvu60gyaeium.us-west-2.rds.amazonaws.com', port=3306, max_connections=20,
                          stale_timeout=300)
 
 
