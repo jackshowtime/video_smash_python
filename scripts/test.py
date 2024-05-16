@@ -27,14 +27,14 @@ if __name__ == '__main__':
     gpt_model = ''
 
     estimate_gpt_model = ''
-    estimate_gpt_model = 'gpt-3.5-turbo-0125'
-    gpt_model = 'gpt-3.5-turbo-0125'
+    estimate_gpt_model = 'gpt-4o'
+    gpt_model = 'gpt-4o'
     # estimate_gpt_model = 'gpt-4-0125-preview'
-    gpt_model = 'gpt-4-0125-preview'
+    gpt_model = 'gpt-4o'
 
     # 一阶段使用更好的模型，找出更多的hook
     if not gpt_model:
-        gpt_model = 'gpt-4-turbo-preview'
+        gpt_model = 'gpt-4o'
 
     # 记录开始时间
     start_time = time.time()

@@ -310,7 +310,7 @@ def _process_overlap(hook_results: list[EstimateResultModel], request_param: Req
             no_overlap_hook_len = no_overlap_hook.end_index - no_overlap_hook.start_index
             hook_result_len = hook_result.end_index - hook_result.start_index
             # 判断重合度
-            if hook_result_len > 0 and overlap_len / hook_result_len > 0.9 and overlap_len / no_overlap_hook_len > 0.9:
+            if hook_result_len > 0 and overlap_len / hook_result_len > 0.85 and overlap_len / no_overlap_hook_len > 0.85:
                 has_overlap = True
                 if request_param:
                     request_param.trace_logger.info(f"重合度过滤: {hook_result}, {no_overlap_hook}")
