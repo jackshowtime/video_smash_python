@@ -11,6 +11,7 @@ from videosmash.clients.gpt_client import count_string_tokens, request_gpt_one_p
 from videosmash.logger import LOGGER
 import pysubs2
 from pysubs2 import SSAEvent
+from difflib import SequenceMatcher
 
 SMASH_TPL_ENV = Environment(loader=FileSystemLoader(os.path.join(os.path.dirname(__file__), "templates")))
 SMASH_TPL_ENV.globals.update(ms_to_str=ms_to_str)
@@ -320,6 +321,7 @@ def _process_overlap(hook_results: list[EstimateResultModel], request_param: Req
             no_overlap_hook_results.append(hook_result)
     return no_overlap_hook_results
 
+
 def test(request_param: RequestParam, file_name) -> list[EstimateContextResultModel]:
     asr_file = 'D:\\video_smash_python_test-main\\tests\\mock_data\\asr\\' + file_name
     asr_lines: list[SSAEvent] = pysubs2.load(asr_file)
@@ -346,7 +348,17 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
         clip = ClipSubtitleResult(title=ctx.title, viral_reason=ctx.reason, viral_score=ctx.score * 10,
                                   start_time=start_time, end_time=end_time,
                                   duration_satisfy_type=ctx.duration_satisfy_type)
-        clip_results.append(clip)
+        dup = False
+        for clip1 in clip_results:
+            sim = calculate_similarity(clip.title, clip1.title)
+            if sim > 0.7:
+                dup = True
+                request_param.trace_logger.info(f"duplicate cip title: \n{clip.title}")
+                request_param.trace_logger.info(f"duplicate cip title1: \n{clip1.title}")
+                request_param.trace_logger.info(f"remove duplicate cip: \n{clip}")
+        if dup is False:
+            clip_results.append(clip)
+        # clip_results.append(clip)
 
     request_param.trace_logger.info(
         f'一阶段token数: {token_amount_hooks}, 二阶段token数: {token_amount_analyse}, clips size: {len(clip_results)},'
@@ -355,3 +367,7 @@ def clips_from_asr_event(asr_lines: list[SSAEvent], request_param: RequestParam)
     request_param.trace_logger.info(f"clips: \n{clip_results}")
 
     return clip_results, token_amount_hooks + token_amount_analyse, hook_samples
+
+
+def calculate_similarity(str1, str2):
+    return SequenceMatcher(None, str1, str2).ratio()
