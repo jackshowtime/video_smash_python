@@ -27,8 +27,8 @@ if __name__ == '__main__':
     gpt_model = ''
 
     estimate_gpt_model = ''
-    estimate_gpt_model = 'gpt-4o'
-    gpt_model = 'gpt-4o'
+    estimate_gpt_model = 'gpt-3.5-turbo-0125'
+    # gpt_model = 'gpt-4o'
     # estimate_gpt_model = 'gpt-4-0125-preview'
     gpt_model = 'gpt-4o'
 
