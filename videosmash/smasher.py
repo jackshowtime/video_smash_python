@@ -7,7 +7,7 @@ from jinja2 import Environment, FileSystemLoader
 from pydantic import BaseModel
 from pysubs2.time import ms_to_str
 
-from videosmash.clients.gpt_client import count_string_tokens, request_gpt_one_phase, request_gpt_two_phase
+from videosmash.clients.tongyi_client import count_string_tokens, request_gpt_one_phase, request_gpt_two_phase
 from videosmash.logger import LOGGER
 import pysubs2
 from pysubs2 import SSAEvent
